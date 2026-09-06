@@ -1,0 +1,43 @@
+<resources>
+    <string name="app_name">GymSync</string>
+
+    <!-- Dashboard -->
+    <string name="greeting">Hola, %1$s</string>
+    <string name="section_upcoming_classes">Próximas Clases</string>
+    <string name="section_membership">Mi Membresía</string>
+
+    <!-- Gym Class Card -->
+    <string name="btn_reserve">Reservar</string>
+    <string name="btn_reserved">Reservado ✓</string>
+    <string name="slots_format">%1$d cupos</string>
+
+    <!-- FAB -->
+    <string name="fab_assistant">Asistente IA</string>
+
+    <!-- Feedback Messages -->
+    <string name="class_reserved">Clase de %1$s reservada ✓</string>
+    <string name="class_already_reserved">Esta clase ya fue reservada</string>
+    <string name="assistant_opening">Abriendo micrófono del asistente…</string>
+
+    <!-- Membership -->
+    <string name="membership_status">Estado: %1$s</string>
+    <string name="membership_expiry">Vence: %1$s</string>
+    <string name="status_active">Activo</string>
+    <string name="status_inactive">Inactivo</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Inicio</string>
+    <string name="nav_reservations">Reservas</string>
+    <string name="nav_schedule">Horario</string>
+    <string name="nav_profile">Perfil</string>
+
+    <!-- Reservations Screen -->
+    <string name="reservation_cancelled">Reserva de %1$s cancelada</string>
+    <string name="btn_cancel_reservation">Cancelar</string>
+    <string name="empty_reservations_title">No tienes reservas aún</string>
+    <string name="empty_reservations_subtitle">Reserva una clase desde la pantalla de Inicio</string>
+
+    <!-- Placeholder -->
+    <string name="coming_soon">Próximamente</string>
+    <string name="coming_soon_message">Esta sección estará disponible en la próxima actualización</string>
+</resources>
