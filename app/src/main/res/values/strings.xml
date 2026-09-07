@@ -37,6 +37,23 @@
     <string name="empty_reservations_title">No tienes reservas aún</string>
     <string name="empty_reservations_subtitle">Reserva una clase desde la pantalla de Inicio</string>
 
+    <!-- Schedule Screen -->
+    <string name="day_mon">Lun</string>
+    <string name="day_tue">Mar</string>
+    <string name="day_wed">Mié</string>
+    <string name="day_thu">Jue</string>
+    <string name="day_fri">Vie</string>
+    <string name="day_sat">Sáb</string>
+    <string name="empty_schedule_title">No hay clases este día</string>
+    <string name="empty_schedule_subtitle">Selecciona otro día para ver clases disponibles</string>
+
+    <!-- Profile Screen -->
+    <string name="profile_initial">J</string>
+    <string name="stat_classes_month">Clases este mes</string>
+    <string name="stat_active_reservations">Reservas activas</string>
+    <string name="btn_logout">Cerrar Sesión</string>
+    <string name="logout_message">Sesión cerrada (simulado)</string>
+
     <!-- Placeholder -->
     <string name="coming_soon">Próximamente</string>
     <string name="coming_soon_message">Esta sección estará disponible en la próxima actualización</string>

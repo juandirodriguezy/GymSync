@@ -7,61 +7,67 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/gym_background"
+    android:fitsSystemWindows="false"
     tools:context=".MainActivity">
 
-    <!-- ══════════════ TOOLBAR ══════════════ -->
-    <com.google.android.material.appbar.AppBarLayout
-        android:id="@+id/appBarLayout"
+    <!-- ══════════════ STACKED CONTENT ══════════════ -->
+    <!-- LinearLayout con weight para que el fragmentContainer se adapte
+         automáticamente al espacio entre Toolbar y BottomNav en TODOS
+         los dispositivos, sin márgenes hardcodeados. -->
+    <LinearLayout
+        android:id="@+id/contentLayout"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/white"
-        app:elevation="2dp">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
+        <!-- TOOLBAR -->
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
+            android:background="@color/white"
+            android:elevation="2dp"
             app:title="@string/app_name"
             app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge"
             app:titleTextColor="@color/gym_blue"
             app:subtitleTextColor="@color/gym_text_secondary" />
 
-    </com.google.android.material.appbar.AppBarLayout>
+        <!-- FRAGMENT CONTAINER: weight=1 llena TODO el espacio restante -->
+        <FrameLayout
+            android:id="@+id/fragmentContainer"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
-    <!-- ══════════════ FRAGMENT CONTENT ══════════════ -->
-    <FrameLayout
-        android:id="@+id/fragmentContainer"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginBottom="80dp"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+        <!-- BOTTOM NAVIGATION -->
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/bottomNav"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/white"
+            android:elevation="8dp"
+            app:itemIconTint="@color/bottom_nav_color"
+            app:itemTextColor="@color/bottom_nav_color"
+            app:labelVisibilityMode="labeled"
+            app:menu="@menu/bottom_nav_menu" />
+
+    </LinearLayout>
 
     <!-- ══════════════ FAB ASISTENTE IA ══════════════ -->
+    <!-- Posicionado con layout_gravity. El margen inferior se ajusta
+         dinámicamente en código según la altura real del BottomNav. -->
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/fabAssistant"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_marginEnd="20dp"
-        android:layout_marginBottom="96dp"
+        android:layout_marginEnd="@dimen/fab_margin_end"
+        android:layout_marginBottom="@dimen/fab_default_margin_bottom"
         android:text="@string/fab_assistant"
         android:textColor="@color/white"
         app:backgroundTint="@color/gym_blue"
         app:icon="@drawable/ic_mic"
         app:iconTint="@color/white"
         app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Material3.FloatingActionButton" />
-
-    <!-- ══════════════ BOTTOM NAVIGATION ══════════════ -->
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/bottomNav"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:background="@color/white"
-        app:elevation="8dp"
-        app:itemIconTint="@color/bottom_nav_color"
-        app:itemTextColor="@color/bottom_nav_color"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/bottom_nav_menu" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

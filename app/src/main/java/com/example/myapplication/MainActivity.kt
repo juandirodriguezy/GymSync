@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -40,13 +41,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // Edge-to-edge: ajustar padding para barras del sistema
-        ViewCompat.setOnApplyWindowInsetsListener(binding.main) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
-
+        setupWindowInsets()
         setupToolbar()
         setupBottomNavigation()
         setupFab()
@@ -54,6 +49,51 @@ class MainActivity : AppCompatActivity() {
         // Cargar el fragment inicial solo si es una creación nueva
         if (savedInstanceState == null) {
             loadFragment(dashboardFragment)
+        }
+    }
+
+    /**
+     * Manejo correcto de insets para edge-to-edge.
+     * Aplica los insets SOLO donde se necesitan:
+     * - Status bar → padding TOP en el Toolbar
+     * - Navigation/Gesture bar → padding BOTTOM en el BottomNav
+     * - Insets laterales → padding en el contentLayout
+     *
+     * Esto garantiza que nada se corte en ningún dispositivo.
+     */
+    private fun setupWindowInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.main) { _, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+
+            // Status bar: el Toolbar absorbe el espacio superior
+            binding.toolbar.setPadding(
+                binding.toolbar.paddingLeft,
+                systemBars.top,
+                binding.toolbar.paddingRight,
+                binding.toolbar.paddingBottom
+            )
+
+            // Navigation/Gesture bar: el BottomNav absorbe el espacio inferior
+            binding.bottomNav.setPadding(
+                binding.bottomNav.paddingLeft,
+                binding.bottomNav.paddingTop,
+                binding.bottomNav.paddingRight,
+                systemBars.bottom
+            )
+
+            // Insets laterales (para dispositivos con notch lateral o foldables)
+            binding.contentLayout.setPadding(
+                systemBars.left, 0, systemBars.right, 0
+            )
+
+            insets
+        }
+
+        // Posicionar el FAB dinámicamente sobre el BottomNav después del layout
+        binding.bottomNav.post {
+            val fabParams = binding.fabAssistant.layoutParams as CoordinatorLayout.LayoutParams
+            fabParams.bottomMargin = binding.bottomNav.measuredHeight + dpToPx(16)
+            binding.fabAssistant.layoutParams = fabParams
         }
     }
 
@@ -133,5 +173,12 @@ class MainActivity : AppCompatActivity() {
         supportFragmentManager.beginTransaction()
             .replace(R.id.fragmentContainer, fragment)
             .commit()
+    }
+
+    /**
+     * Convierte dp a px para cálculos de layout programáticos.
+     */
+    private fun dpToPx(dp: Int): Int {
+        return (dp * resources.displayMetrics.density).toInt()
     }
 }

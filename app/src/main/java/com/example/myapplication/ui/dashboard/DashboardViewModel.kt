@@ -1,6 +1,7 @@
 package com.example.myapplication.ui.dashboard
 
 import androidx.lifecycle.LiveData
+import androidx.lifecycle.MediatorLiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.map
@@ -8,17 +9,19 @@ import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.data.model.Membership
 
 /**
- * ViewModel compartido del Dashboard.
- * Se usa como SharedViewModel (scoped a la Activity) para que
- * DashboardFragment y ReservationsFragment compartan los mismos datos.
- *
- * En fases futuras, aquí se inyectará un Repository que conecte a Firebase/Room.
+ * ViewModel compartido (scoped a la Activity).
+ * Gestiona las clases del gimnasio, membresía, horario por día,
+ * y datos del perfil. Todos los datos son simulados (dummy).
  */
 class DashboardViewModel : ViewModel() {
 
-    /** Nombre del usuario simulado */
+    // ── Datos del usuario ──
     val userName: String = "Juan"
+    val userFullName: String = "Juan Pérez"
+    val userEmail: String = "juan.perez@email.com"
+    val classesThisMonth: Int = 12
 
+    // ── Clases del gimnasio ──
     private val _gymClasses = MutableLiveData<List<GymClass>>()
     val gymClasses: LiveData<List<GymClass>> = _gymClasses
 
@@ -27,6 +30,21 @@ class DashboardViewModel : ViewModel() {
         classes.filter { it.isReserved }
     }
 
+    // ── Horario: filtrado por día ──
+    private val _selectedDay = MutableLiveData("Lun")
+    val selectedDay: LiveData<String> = _selectedDay
+
+    /** Clases filtradas por el día seleccionado. Se actualiza reactivamente. */
+    val classesForSelectedDay: LiveData<List<GymClass>> = MediatorLiveData<List<GymClass>>().apply {
+        addSource(_gymClasses) { classes ->
+            value = classes.filter { (_selectedDay.value ?: "Lun") in it.days }
+        }
+        addSource(_selectedDay) { day ->
+            value = _gymClasses.value?.filter { day in it.days } ?: emptyList()
+        }
+    }
+
+    // ── Membresía ──
     private val _membership = MutableLiveData<Membership>()
     val membership: LiveData<Membership> = _membership
 
@@ -45,35 +63,40 @@ class DashboardViewModel : ViewModel() {
                 name = "Spinning",
                 schedule = "Lun-Mié-Vie 7:00 AM",
                 instructor = "Carlos López",
-                availableSlots = 5
+                availableSlots = 5,
+                days = listOf("Lun", "Mié", "Vie")
             ),
             GymClass(
                 id = 2,
                 name = "CrossFit",
                 schedule = "Mar-Jue 6:30 PM",
                 instructor = "Ana Martínez",
-                availableSlots = 3
+                availableSlots = 3,
+                days = listOf("Mar", "Jue")
             ),
             GymClass(
                 id = 3,
                 name = "Yoga",
                 schedule = "Lun-Mié 8:00 AM",
                 instructor = "Laura García",
-                availableSlots = 8
+                availableSlots = 8,
+                days = listOf("Lun", "Mié")
             ),
             GymClass(
                 id = 4,
                 name = "Zumba",
                 schedule = "Mar-Jue-Sáb 5:00 PM",
                 instructor = "Pedro Ruiz",
-                availableSlots = 2
+                availableSlots = 2,
+                days = listOf("Mar", "Jue", "Sáb")
             ),
             GymClass(
                 id = 5,
                 name = "Pilates",
                 schedule = "Lun-Vie 9:00 AM",
                 instructor = "María Torres",
-                availableSlots = 6
+                availableSlots = 6,
+                days = listOf("Lun", "Vie")
             )
         )
 
@@ -84,9 +107,14 @@ class DashboardViewModel : ViewModel() {
         )
     }
 
+    /** Cambia el día seleccionado en la pantalla de Horario */
+    fun selectDay(day: String) {
+        _selectedDay.value = day
+    }
+
     /**
      * Simula la reserva de una clase.
-     * @return El nombre de la clase reservada, o cadena vacía si no se pudo reservar.
+     * @return El nombre de la clase reservada, o cadena vacía si no se pudo.
      */
     fun reserveClass(classId: Int): String {
         val currentList = _gymClasses.value?.toMutableList() ?: return ""
@@ -108,7 +136,7 @@ class DashboardViewModel : ViewModel() {
 
     /**
      * Cancela una reserva existente y restaura el cupo.
-     * @return El nombre de la clase cancelada, o cadena vacía si no se pudo cancelar.
+     * @return El nombre de la clase cancelada, o cadena vacía si no se pudo.
      */
     fun cancelReservation(classId: Int): String {
         val currentList = _gymClasses.value?.toMutableList() ?: return ""

@@ -1,8 +1,9 @@
 package com.example.myapplication.data.model
 
 /**
- * Representa una clase disponible en el gimnasio.
- * En fases futuras, esta data class se mapeará a una entidad de Room o Firestore.
+ * Modelo de una clase del gimnasio.
+ * @property days Lista de días abreviados en que se imparte (ej: ["Lun", "Mié", "Vie"]).
+ *               Se usa para filtrar clases por día en la pantalla de Horario.
  */
 data class GymClass(
     val id: Int,
@@ -10,5 +11,6 @@ data class GymClass(
     val schedule: String,
     val instructor: String,
     val availableSlots: Int,
-    val isReserved: Boolean = false
+    val isReserved: Boolean = false,
+    val days: List<String> = emptyList()
 )

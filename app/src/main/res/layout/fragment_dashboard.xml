@@ -13,7 +13,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingTop="20dp"
-        android:paddingBottom="80dp">
+        android:paddingBottom="32dp">
 
         <!-- ── Sección 1: Próximas Clases ── -->
         <TextView
