@@ -12,8 +12,9 @@ import androidx.fragment.app.Fragment
 import com.example.myapplication.databinding.ActivityMainBinding
 import com.example.myapplication.ui.dashboard.DashboardFragment
 import com.example.myapplication.ui.dashboard.DashboardViewModel
-import com.example.myapplication.ui.placeholder.PlaceholderFragment
+import com.example.myapplication.ui.profile.ProfileFragment
 import com.example.myapplication.ui.reservations.ReservationsFragment
+import com.example.myapplication.ui.schedule.ScheduleFragment
 import com.google.android.material.snackbar.Snackbar
 
 /**
@@ -32,8 +33,8 @@ class MainActivity : AppCompatActivity() {
     // Fragments
     private val dashboardFragment = DashboardFragment()
     private val reservationsFragment = ReservationsFragment()
-    private val scheduleFragment = PlaceholderFragment()
-    private val profileFragment = PlaceholderFragment()
+    private val scheduleFragment = ScheduleFragment()
+    private val profileFragment = ProfileFragment()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
