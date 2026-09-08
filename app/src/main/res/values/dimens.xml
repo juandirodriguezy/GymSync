@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spacing / Padding -->
+    <dimen name="screen_padding_horizontal">20dp</dimen>
+    <dimen name="content_padding">16dp</dimen>
+    <dimen name="section_spacing">24dp</dimen>
+
+    <!-- Cards -->
+    <dimen name="card_corner_radius">16dp</dimen>
+    <dimen name="card_elevation">3dp</dimen>
+    <dimen name="gym_class_card_width">260dp</dimen>
+
+    <!-- FAB -->
+    <dimen name="fab_margin_end">20dp</dimen>
+    <dimen name="fab_default_margin_bottom">16dp</dimen>
+
+    <!-- Text Sizes -->
+    <dimen name="text_section_title">20sp</dimen>
+    <dimen name="text_card_title">18sp</dimen>
+    <dimen name="text_card_body">13sp</dimen>
+    <dimen name="text_button">12sp</dimen>
+</resources>

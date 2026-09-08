@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="12dp"
+    app:cardBackgroundColor="@color/white"
+    app:cardCornerRadius="14dp"
+    app:cardElevation="2dp"
+    app:strokeColor="@color/gym_blue_light"
+    app:strokeWidth="1dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/content_padding">
+
+        <!-- ── Time Column ── -->
+        <LinearLayout
+            android:layout_width="52dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/gym_blue"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                tools:text="7:00" />
+
+            <TextView
+                android:id="@+id/tvTimePeriod"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/gym_text_secondary"
+                android:textSize="11sp"
+                tools:text="AM" />
+
+        </LinearLayout>
+
+        <!-- ── Blue Accent Bar ── -->
+        <View
+            android:layout_width="3dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="12dp"
+            android:background="@color/gym_blue" />
+
+        <!-- ── Class Info ── -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvClassName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/gym_text_primary"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                tools:text="Spinning" />
+
+            <TextView
+                android:id="@+id/tvInstructor"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:drawablePadding="4dp"
+                android:gravity="center_vertical"
+                android:textColor="@color/gym_text_secondary"
+                android:textSize="@dimen/text_card_body"
+                app:drawableStartCompat="@drawable/ic_person"
+                tools:text="Carlos López" />
+
+            <TextView
+                android:id="@+id/tvSlots"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textSize="@dimen/text_button"
+                android:textStyle="bold"
+                tools:text="5 cupos" />
+
+        </LinearLayout>
+
+        <!-- ── Reserve Button ── -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnReserve"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="@string/btn_reserve"
+            android:textColor="@color/white"
+            android:textSize="@dimen/text_button"
+            app:backgroundTint="@color/gym_blue"
+            app:cornerRadius="18dp" />
+
+    </LinearLayout>
+
+</com.google.android.material.card.MaterialCardView>
