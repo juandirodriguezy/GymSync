@@ -9,9 +9,9 @@
               <option name="connection">
                 <ConnectionSetting>
                   <option name="appId" value="com.example.myapplication" />
-                  <option name="mobileSdkAppId" value="1:579423832687:android:a4718362b5ca7030d4db9a" />
-                  <option name="projectId" value="gymsync-8213a" />
-                  <option name="projectNumber" value="579423832687" />
+                  <option name="mobileSdkAppId" value="1:83412044044:android:7b23cc2e50112deab96129" />
+                  <option name="projectId" value="gymsync-db6c0" />
+                  <option name="projectNumber" value="83412044044" />
                 </ConnectionSetting>
               </option>
               <option name="signal" value="SIGNAL_UNSPECIFIED" />

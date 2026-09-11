@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "579423832687",
-    "project_id": "gymsync-8213a",
-    "storage_bucket": "gymsync-8213a.firebasestorage.app"
+    "project_number": "83412044044",
+    "project_id": "gymsync-db6c0",
+    "storage_bucket": "gymsync-db6c0.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:579423832687:android:a4718362b5ca7030d4db9a",
+        "mobilesdk_app_id": "1:83412044044:android:7b23cc2e50112deab96129",
         "android_client_info": {
           "package_name": "com.example.myapplication"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCfMFdOfKt7O-TsW1Y-y92l4TYuGnSqshs"
+          "current_key": "AIzaSyDRgkWX6nHo44q0lMbLOnIAK38z4F73IUc"
         }
       ],
       "services": {
