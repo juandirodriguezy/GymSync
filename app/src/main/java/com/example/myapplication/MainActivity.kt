@@ -5,7 +5,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.coordinatorlayout.widget.CoordinatorLayout
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
@@ -15,7 +14,7 @@ import com.example.myapplication.ui.dashboard.DashboardViewModel
 import com.example.myapplication.ui.profile.ProfileFragment
 import com.example.myapplication.ui.reservations.ReservationsFragment
 import com.example.myapplication.ui.schedule.ScheduleFragment
-import com.google.android.material.snackbar.Snackbar
+import com.example.myapplication.ui.assistant.AssistantBottomSheetFragment
 
 /**
  * Activity contenedora principal de GymSync.
@@ -150,19 +149,17 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Configura el FAB del asistente IA.
-     * Muestra un Snackbar simulando la apertura del micrófono.
+     * Abre el BottomSheet del asistente al hacer click.
      */
     private fun setupFab() {
         binding.fabAssistant.setOnClickListener {
-            Snackbar.make(
-                binding.main,
-                getString(R.string.assistant_opening),
-                Snackbar.LENGTH_LONG
-            ).setBackgroundTint(ContextCompat.getColor(this, R.color.gym_blue))
-                .setTextColor(ContextCompat.getColor(this, R.color.white))
-                .setAction("OK") { /* Cierra el Snackbar */ }
-                .setActionTextColor(ContextCompat.getColor(this, R.color.white))
-                .show()
+            // Evitar abrir múltiples instancias del BottomSheet
+            val existing = supportFragmentManager
+                .findFragmentByTag("AssistantBottomSheet")
+            if (existing == null) {
+                AssistantBottomSheetFragment()
+                    .show(supportFragmentManager, "AssistantBottomSheet")
+            }
         }
     }
 

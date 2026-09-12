@@ -57,4 +57,29 @@
     <!-- Placeholder -->
     <string name="coming_soon">Próximamente</string>
     <string name="coming_soon_message">Esta sección estará disponible en la próxima actualización</string>
+
+    <!-- Assistant BottomSheet -->
+    <string name="assistant_greeting">Hola %1$s, ¿en qué te puedo ayudar?</string>
+    <string name="assistant_hint">Toca el micrófono o elige una sugerencia</string>
+    <string name="assistant_listening">Escuchando…</string>
+    <string name="assistant_listening_hint">Habla ahora</string>
+    <string name="assistant_processing">Procesando…</string>
+    <string name="assistant_mic_response">No pude escucharte. Prueba con las sugerencias de abajo 😊</string>
+    <string name="assistant_suggestions_title">Sugerencias</string>
+    <string name="btn_close_assistant">Cerrar</string>
+
+    <!-- Suggestion Chips -->
+    <string name="suggestion_reserve_yoga">Reservar clase de Yoga</string>
+    <string name="suggestion_cancel_crossfit">Cancelar clase de CrossFit</string>
+    <string name="suggestion_membership">¿Cuándo vence mi membresía?</string>
+    <string name="suggestion_today_classes">¿Qué clases hay hoy?</string>
+
+    <!-- AI Responses (simulated) -->
+    <string name="response_yoga_reserved">¡Listo! He reservado tu clase de Yoga con Laura García. Recuerda llegar 10 minutos antes. 🧘</string>
+    <string name="response_yoga_already">La clase de Yoga ya está reservada. ¿Quieres que reserve otra clase?</string>
+    <string name="response_crossfit_cancelled">He cancelado tu reserva de CrossFit. El cupo fue liberado para otro usuario. ✓</string>
+    <string name="response_crossfit_not_reserved">No tienes una reserva de CrossFit activa actualmente.</string>
+    <string name="response_membership">Tu membresía Plan Premium está activa y vence el %1$s. ¡Todo en orden! 💪</string>
+    <string name="response_today_classes">Hoy las clases disponibles son:\n\n%1$s\n\n¿Quieres que reserve alguna?</string>
+    <string name="response_no_classes_today">No hay clases programadas para hoy. Revisa el horario semanal para ver otros días.</string>
 </resources>
