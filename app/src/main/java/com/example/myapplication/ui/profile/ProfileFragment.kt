@@ -85,7 +85,7 @@ class ProfileFragment : Fragment() {
                 binding.root,
                 getString(R.string.logout_message),
                 Snackbar.LENGTH_SHORT
-            ).setBackgroundTint(ContextCompat.getColor(requireContext(), R.color.gym_orange))
+            ).setBackgroundTint(ContextCompat.getColor(requireContext(), R.color.gym_blue))
                 .setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
                 .show()
         }

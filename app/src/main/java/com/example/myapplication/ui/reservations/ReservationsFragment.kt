@@ -50,7 +50,7 @@ class ReservationsFragment : Fragment() {
                     binding.root,
                     getString(R.string.reservation_cancelled, className),
                     Snackbar.LENGTH_SHORT
-                ).setBackgroundTint(ContextCompat.getColor(requireContext(), R.color.gym_orange))
+                ).setBackgroundTint(ContextCompat.getColor(requireContext(), R.color.gym_blue))
                     .setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
                     .show()
             }

@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- GymSync Brand Colors -->
-    <color name="gym_blue">#FF0056D2</color>
-    <color name="gym_blue_dark">#FF003D99</color>
-    <color name="gym_blue_light">#FFE3F0FF</color>
-    <color name="gym_blue_medium">#FF1A6FE8</color>
+    <!-- GymSync Brand Colors (Energía Naranja) -->
+    <color name="gym_blue">#FFE07B3C</color>
+    <color name="gym_blue_dark">#FFC4612A</color>
+    <color name="gym_blue_light">#FFFFF0E5</color>
+    <color name="gym_blue_medium">#FFE8934F</color>
 
     <!-- Status Colors -->
     <color name="gym_green">#FF2E7D32</color>
     <color name="gym_green_light">#FFE8F5E9</color>
-    <color name="gym_orange">#FFEF6C00</color>
+    <color name="gym_orange">#FFD4A017</color>
     <color name="gym_red">#FFC62828</color>
 
     <!-- Neutrals -->
     <color name="gym_text_primary">#FF1A1A1A</color>
     <color name="gym_text_secondary">#FF757575</color>
-    <color name="gym_background">#FFFFFFFF</color>
-    <color name="gym_surface">#FFF5F5F5</color>
+    <color name="gym_background">#FFFFFAF7</color>
+    <color name="gym_surface">#FFFFF5EE</color>
     <color name="gym_divider">#FFE0E0E0</color>
 
     <!-- Base -->
