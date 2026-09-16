@@ -82,4 +82,33 @@
     <string name="response_membership">Tu membresía Plan Premium está activa y vence el %1$s. ¡Todo en orden! 💪</string>
     <string name="response_today_classes">Hoy las clases disponibles son:\n\n%1$s\n\n¿Quieres que reserve alguna?</string>
     <string name="response_no_classes_today">No hay clases programadas para hoy. Revisa el horario semanal para ver otros días.</string>
+
+    <!-- Login / Auth -->
+    <string name="login_subtitle">Tu gimnasio en la palma de tu mano</string>
+    <string name="hint_email">Correo electrónico</string>
+    <string name="hint_password">Contraseña</string>
+    <string name="hint_name">Nombre completo</string>
+    <string name="btn_login">Iniciar Sesión</string>
+    <string name="btn_register">Crear Cuenta</string>
+    <string name="btn_google">Continuar con Google</string>
+    <string name="login_register_link">¿No tienes cuenta? Regístrate</string>
+    <string name="register_login_link">¿Ya tienes cuenta? Inicia sesión</string>
+    <string name="login_divider">o</string>
+    <string name="register_title">Crear Cuenta</string>
+
+    <!-- Auth Errors -->
+    <string name="error_empty_email">Ingresa tu correo electrónico</string>
+    <string name="error_empty_password">Ingresa tu contraseña</string>
+    <string name="error_empty_name">Ingresa tu nombre</string>
+    <string name="error_invalid_email">Correo electrónico no válido</string>
+    <string name="error_short_password">La contraseña debe tener mínimo 6 caracteres</string>
+    <string name="error_login_failed">Error al iniciar sesión. Verifica tus datos.</string>
+    <string name="error_register_failed">Error al crear la cuenta. Intenta de nuevo.</string>
+    <string name="error_google_failed">Error al iniciar con Google. Intenta de nuevo.</string>
+    <string name="error_email_in_use">Este correo ya está registrado</string>
+    <string name="error_user_not_found">No existe una cuenta con este correo</string>
+    <string name="error_wrong_password">Contraseña incorrecta</string>
+
+    <!-- Google Web Client ID -->
+    <string name="default_web_client_id">83412044044-4pl1fl409dsobd3i2gppcb86s9d2tbfj.apps.googleusercontent.com</string>
 </resources>

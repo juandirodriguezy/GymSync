@@ -7,18 +7,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.map
 import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.data.model.Membership
+import com.google.firebase.auth.FirebaseAuth
 
 /**
  * ViewModel compartido (scoped a la Activity).
  * Gestiona las clases del gimnasio, membresía, horario por día,
- * y datos del perfil. Todos los datos son simulados (dummy).
+ * y datos del perfil. Los datos del usuario vienen de Firebase Auth.
  */
 class DashboardViewModel : ViewModel() {
 
-    // ── Datos del usuario ──
-    val userName: String = "Juan"
-    val userFullName: String = "Juan Pérez"
-    val userEmail: String = "juan.perez@email.com"
+    // ── Datos del usuario (desde Firebase Auth) ──
+    private val currentUser = FirebaseAuth.getInstance().currentUser
+    val userName: String = currentUser?.displayName?.split(" ")?.firstOrNull() ?: "Usuario"
+    val userFullName: String = currentUser?.displayName ?: "Usuario"
+    val userEmail: String = currentUser?.email ?: ""
     val classesThisMonth: Int = 12
 
     // ── Clases del gimnasio ──

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.profile
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -9,8 +10,10 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import com.example.myapplication.R
 import com.example.myapplication.databinding.FragmentProfileBinding
+import com.example.myapplication.ui.auth.LoginActivity
 import com.example.myapplication.ui.dashboard.DashboardViewModel
 import com.google.android.material.snackbar.Snackbar
+import com.google.firebase.auth.FirebaseAuth
 
 /**
  * Fragment de Perfil de Usuario.
@@ -81,13 +84,10 @@ class ProfileFragment : Fragment() {
 
     private fun setupLogout() {
         binding.btnLogout.setOnClickListener {
-            Snackbar.make(
-                binding.root,
-                getString(R.string.logout_message),
-                Snackbar.LENGTH_SHORT
-            ).setBackgroundTint(ContextCompat.getColor(requireContext(), R.color.gym_blue))
-                .setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
-                .show()
+            FirebaseAuth.getInstance().signOut()
+            val intent = Intent(requireContext(), LoginActivity::class.java)
+            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            startActivity(intent)
         }
     }
 
