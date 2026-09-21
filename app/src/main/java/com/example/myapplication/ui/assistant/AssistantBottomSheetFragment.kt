@@ -22,23 +22,28 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import com.example.myapplication.R
+import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.databinding.FragmentAssistantBottomSheetBinding
 import com.example.myapplication.ui.dashboard.DashboardViewModel
+import com.example.myapplication.util.CalendarHelper
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
  * BottomSheet del Asistente de IA — GymSync.
  *
- * Flujo real:
- * 1. Usuario toca micrófono → SpeechRecognizer escucha
- * 2. Texto reconocido se envía a Gemini via Firebase AI Logic
- * 3. Respuesta de Gemini se muestra y se lee con TextToSpeech
- *
- * Los chips de sugerencias también envían su texto a Gemini.
+ * Flujo real con function calling:
+ * 1. Usuario habla o toca un chip
+ * 2. Gemini analiza la intención
+ * 3. Si es una acción (reservar, cancelar, etc.), Gemini llama una función
+ * 4. La app ejecuta la función (Firestore + local) y devuelve el resultado
+ * 5. Gemini genera una respuesta natural con el resultado
+ * 6. TTS lee la respuesta
+ * 7. Si fue una reserva, ofrece agregar al calendario
  */
 class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
 
@@ -58,6 +63,7 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
     // Animación
     private var pulseAnimator: AnimatorSet? = null
     private var isListening = false
+    private var isProcessing = false
 
     // Permiso de micrófono
     private val micPermissionLauncher = registerForActivityResult(
@@ -141,7 +147,7 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
 
     private fun setupMicButton() {
         binding.micContainer.setOnClickListener {
-            if (!isListening) {
+            if (!isListening && !isProcessing) {
                 checkMicPermissionAndListen()
             }
         }
@@ -160,9 +166,6 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
         }
     }
 
-    /**
-     * Inicia el reconocimiento de voz real usando SpeechRecognizer.
-     */
     private fun startListening() {
         if (!SpeechRecognizer.isRecognitionAvailable(requireContext())) {
             Toast.makeText(
@@ -178,12 +181,10 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
         binding.tvUserMessage.visibility = View.GONE
         binding.progressThinking.visibility = View.GONE
 
-        // UI: estado escuchando
         binding.tvAssistantStatus.text = getString(R.string.assistant_listening)
         binding.tvAssistantHint.text = getString(R.string.assistant_listening_hint)
         startPulseAnimation()
 
-        // Configurar SpeechRecognizer
         speechRecognizer?.destroy()
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(requireContext())
 
@@ -232,7 +233,6 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
                     return
                 }
 
-                // Mostrar lo que el usuario dijo y enviar a Gemini
                 showUserMessage(spokenText)
                 sendToGemini(spokenText)
             }
@@ -244,28 +244,132 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
         speechRecognizer?.startListening(intent)
     }
 
-    // ── Gemini IA ───────────────────────────────────────────────
+    // ── Gemini IA con Function Calling ──────────────────────────
 
     /**
-     * Envía texto a Gemini y muestra/lee la respuesta.
+     * Envía texto a Gemini con soporte para function calling.
+     *
+     * Cuando Gemini decide ejecutar una función (ej: reservar clase),
+     * se ejecuta localmente y el resultado se envía de vuelta para
+     * que Gemini genere una respuesta natural.
      */
     private fun sendToGemini(userText: String) {
-        // UI: estado pensando
+        isProcessing = true
         binding.tvAssistantStatus.text = getString(R.string.assistant_thinking)
         binding.tvAssistantHint.text = ""
         binding.progressThinking.visibility = View.VISIBLE
         hideResponse()
 
         viewLifecycleOwner.lifecycleScope.launch {
-            val response = geminiService.sendMessage(userText)
+            val response = geminiService.sendMessage(userText) { functionName, args ->
+                // Ejecutar función localmente
+                executeFunctionCall(functionName, args)
+            }
 
-            // Verificar que el fragment sigue vivo
             if (_binding == null) return@launch
 
+            isProcessing = false
             binding.progressThinking.visibility = View.GONE
             resetStatusText()
             showResponse(response)
             speakResponse(response)
+
+            // Si hubo una reserva exitosa, ofrecer Calendar
+            viewModel.lastReservedClass.value?.let { gymClass ->
+                offerCalendarIntent(gymClass)
+                viewModel.clearLastReservedClass()
+            }
+        }
+    }
+
+    /**
+     * Ejecuta una función solicitada por Gemini.
+     * Retorna un Map con el resultado para enviar de vuelta a Gemini.
+     */
+    private suspend fun executeFunctionCall(
+        functionName: String,
+        args: Map<String, String?>
+    ): Map<String, Any?> {
+        return when (functionName) {
+            "reserveClass" -> {
+                val className = args["className"] ?: return mapOf("error" to "Nombre de clase no especificado")
+                val result = viewModel.reserveClassByName(className)
+                if (result != null) {
+                    mapOf(
+                        "success" to true,
+                        "className" to result.name,
+                        "schedule" to result.schedule,
+                        "instructor" to result.instructor
+                    )
+                } else {
+                    // Verificar si ya está reservada o no existe
+                    val allClasses = viewModel.gymClasses.value ?: emptyList()
+                    val matchedClass = allClasses.find { it.name.equals(className, ignoreCase = true) }
+                    when {
+                        matchedClass == null -> mapOf("error" to "No existe una clase llamada '$className'. Las clases disponibles son: ${allClasses.joinToString(", ") { it.name }}")
+                        matchedClass.isReserved -> mapOf("error" to "La clase ${matchedClass.name} ya está reservada")
+                        matchedClass.availableSlots <= 0 -> mapOf("error" to "La clase ${matchedClass.name} no tiene cupos disponibles")
+                        else -> mapOf("error" to "No se pudo reservar la clase")
+                    }
+                }
+            }
+
+            "cancelReservation" -> {
+                val className = args["className"] ?: return mapOf("error" to "Nombre de clase no especificado")
+                val success = viewModel.cancelReservationByName(className)
+                if (success) {
+                    mapOf("success" to true, "className" to className)
+                } else {
+                    mapOf("error" to "No tienes una reserva activa de $className")
+                }
+            }
+
+            "listReservations" -> {
+                val summary = viewModel.getReservationsSummary()
+                mapOf("reservations" to summary)
+            }
+
+            "listAvailableClasses" -> {
+                val summary = viewModel.getAvailableClassesSummary()
+                mapOf("classes" to summary)
+            }
+
+            else -> mapOf("error" to "Función desconocida: $functionName")
+        }
+    }
+
+    // ── Calendar Intent ─────────────────────────────────────────
+
+    /**
+     * Ofrece agregar la clase reservada al calendario del dispositivo.
+     */
+    private fun offerCalendarIntent(gymClass: GymClass) {
+        if (_binding == null || !isAdded) return
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.calendar_added_title))
+            .setMessage(getString(R.string.calendar_added_message, gymClass.name))
+            .setPositiveButton(getString(R.string.calendar_btn_yes)) { _, _ ->
+                openCalendar(gymClass)
+            }
+            .setNegativeButton(getString(R.string.calendar_btn_no), null)
+            .show()
+    }
+
+    private fun openCalendar(gymClass: GymClass) {
+        try {
+            val intent = CalendarHelper.createClassCalendarIntent(
+                className = gymClass.name,
+                instructor = gymClass.instructor,
+                schedule = gymClass.schedule
+            )
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(
+                requireContext(),
+                getString(R.string.calendar_no_app),
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -280,27 +384,21 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
 
     // ── Chips de Sugerencias ────────────────────────────────────
 
-    /**
-     * Los chips envían su texto a Gemini para respuestas naturales.
-     * También ejecutan las acciones locales en el ViewModel.
-     */
     private fun setupSuggestionChips() {
         binding.chipReserveYoga.setOnClickListener {
-            viewModel.reserveClass(3)
-            sendChipToGemini(getString(R.string.suggestion_reserve_yoga))
+            if (!isProcessing) sendChipToGemini(getString(R.string.suggestion_reserve_yoga))
         }
 
         binding.chipCancelCrossfit.setOnClickListener {
-            viewModel.cancelReservation(2)
-            sendChipToGemini(getString(R.string.suggestion_cancel_crossfit))
+            if (!isProcessing) sendChipToGemini(getString(R.string.suggestion_cancel_crossfit))
         }
 
         binding.chipMembership.setOnClickListener {
-            sendChipToGemini(getString(R.string.suggestion_membership))
+            if (!isProcessing) sendChipToGemini(getString(R.string.suggestion_membership))
         }
 
         binding.chipTodayClasses.setOnClickListener {
-            sendChipToGemini(getString(R.string.suggestion_today_classes))
+            if (!isProcessing) sendChipToGemini(getString(R.string.suggestion_today_classes))
         }
     }
 

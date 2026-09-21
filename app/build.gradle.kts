@@ -56,4 +56,13 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
+}
+
+// Forzar googleid 1.1.1 — versiones posteriores requieren Kotlin 2.4+
+configurations.all {
+    resolutionStrategy {
+        force("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    }
 }

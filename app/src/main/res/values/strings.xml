@@ -120,4 +120,11 @@
     <string name="assistant_error_no_speech">No escuché nada. Intenta de nuevo.</string>
     <string name="assistant_permission_needed">Necesito permiso del micrófono para escucharte</string>
     <string name="assistant_user_said">Tú: %1$s</string>
+
+    <!-- Calendar -->
+    <string name="calendar_added_title">¿Agregar al calendario?</string>
+    <string name="calendar_added_message">¿Quieres agregar %1$s a tu calendario?</string>
+    <string name="calendar_btn_yes">Sí, agregar</string>
+    <string name="calendar_btn_no">No, gracias</string>
+    <string name="calendar_no_app">No se encontró una app de calendario</string>
 </resources>

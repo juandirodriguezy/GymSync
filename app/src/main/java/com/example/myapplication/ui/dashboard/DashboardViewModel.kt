@@ -5,14 +5,19 @@ import androidx.lifecycle.MediatorLiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.map
+import androidx.lifecycle.viewModelScope
 import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.data.model.Membership
+import com.example.myapplication.data.repository.ReservationRepository
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.launch
 
 /**
  * ViewModel compartido (scoped a la Activity).
  * Gestiona las clases del gimnasio, membresía, horario por día,
  * y datos del perfil. Los datos del usuario vienen de Firebase Auth.
+ *
+ * Las reservas se persisten en Firestore via [ReservationRepository].
  */
 class DashboardViewModel : ViewModel() {
 
@@ -22,6 +27,11 @@ class DashboardViewModel : ViewModel() {
     val userFullName: String = currentUser?.displayName ?: "Usuario"
     val userEmail: String = currentUser?.email ?: ""
     val classesThisMonth: Int = 12
+
+    private val userId: String = currentUser?.uid ?: ""
+
+    // ── Repositorio de reservas ──
+    private val reservationRepository = ReservationRepository()
 
     // ── Clases del gimnasio ──
     private val _gymClasses = MutableLiveData<List<GymClass>>()
@@ -50,13 +60,17 @@ class DashboardViewModel : ViewModel() {
     private val _membership = MutableLiveData<Membership>()
     val membership: LiveData<Membership> = _membership
 
+    // ── Última clase reservada (para ofrecer Calendar) ──
+    private val _lastReservedClass = MutableLiveData<GymClass?>()
+    val lastReservedClass: LiveData<GymClass?> = _lastReservedClass
+
     init {
         loadDummyData()
+        loadReservationsFromFirestore()
     }
 
     /**
-     * Carga datos quemados en listas estáticas.
-     * Simula lo que en el futuro vendría de un repositorio remoto/local.
+     * Carga datos de clases. En el futuro podría venir de Firestore.
      */
     private fun loadDummyData() {
         _gymClasses.value = listOf(
@@ -109,13 +123,41 @@ class DashboardViewModel : ViewModel() {
         )
     }
 
+    /**
+     * Carga las reservas activas del usuario desde Firestore
+     * y marca las clases correspondientes como reservadas.
+     */
+    private fun loadReservationsFromFirestore() {
+        if (userId.isEmpty()) return
+
+        viewModelScope.launch {
+            try {
+                val reservations = reservationRepository.loadUserReservations(userId)
+                val reservedClassIds = reservations.map { it.classId }.toSet()
+
+                val updatedClasses = _gymClasses.value?.map { gymClass ->
+                    if (gymClass.id in reservedClassIds) {
+                        gymClass.copy(isReserved = true, availableSlots = gymClass.availableSlots - 1)
+                    } else {
+                        gymClass
+                    }
+                }
+                _gymClasses.value = updatedClasses ?: emptyList()
+            } catch (_: Exception) {
+                // Si Firestore falla, mantener datos locales
+            }
+        }
+    }
+
     /** Cambia el día seleccionado en la pantalla de Horario */
     fun selectDay(day: String) {
         _selectedDay.value = day
     }
 
     /**
-     * Simula la reserva de una clase.
+     * Reserva una clase por ID.
+     * Actualiza localmente + persiste en Firestore.
+     *
      * @return El nombre de la clase reservada, o cadena vacía si no se pudo.
      */
     fun reserveClass(classId: Int): String {
@@ -130,6 +172,20 @@ class DashboardViewModel : ViewModel() {
                     availableSlots = gymClass.availableSlots - 1
                 )
                 _gymClasses.value = currentList
+                _lastReservedClass.value = gymClass
+
+                // Persistir en Firestore
+                if (userId.isNotEmpty()) {
+                    viewModelScope.launch {
+                        try {
+                            reservationRepository.reserveClass(userId, gymClass)
+                            android.util.Log.d("Firestore", "Reserva guardada exitosamente en Firestore")
+                        } catch (e: Exception) {
+                            android.util.Log.e("Firestore", "Error al guardar reserva en Firestore: ${e.message}", e)
+                        }
+                    }
+                }
+
                 return gymClass.name
             }
         }
@@ -137,8 +193,47 @@ class DashboardViewModel : ViewModel() {
     }
 
     /**
-     * Cancela una reserva existente y restaura el cupo.
-     * @return El nombre de la clase cancelada, o cadena vacía si no se pudo.
+     * Reserva una clase por nombre (usado por el asistente de voz).
+     * Busca la clase por nombre (case-insensitive) y la reserva.
+     *
+     * @return La GymClass reservada, o null si no se encontró/no se pudo
+     */
+    suspend fun reserveClassByName(className: String): GymClass? {
+        val currentList = _gymClasses.value?.toMutableList() ?: return null
+        val index = currentList.indexOfFirst {
+            it.name.equals(className, ignoreCase = true)
+        }
+
+        if (index == -1) return null
+
+        val gymClass = currentList[index]
+        if (gymClass.isReserved) return null
+        if (gymClass.availableSlots <= 0) return null
+
+        // Actualizar localmente
+        currentList[index] = gymClass.copy(
+            isReserved = true,
+            availableSlots = gymClass.availableSlots - 1
+        )
+        _gymClasses.postValue(currentList)
+        _lastReservedClass.postValue(gymClass)
+
+        // Persistir en Firestore
+        if (userId.isNotEmpty()) {
+            try {
+                reservationRepository.reserveClass(userId, gymClass)
+                android.util.Log.d("Firestore", "Reserva (voz) guardada exitosamente en Firestore")
+            } catch (e: Exception) { 
+                android.util.Log.e("Firestore", "Error (voz) al guardar reserva en Firestore: ${e.message}", e)
+            }
+        }
+
+        return gymClass
+    }
+
+    /**
+     * Cancela una reserva por ID.
+     * Actualiza localmente + persiste en Firestore.
      */
     fun cancelReservation(classId: Int): String {
         val currentList = _gymClasses.value?.toMutableList() ?: return ""
@@ -152,9 +247,87 @@ class DashboardViewModel : ViewModel() {
                     availableSlots = gymClass.availableSlots + 1
                 )
                 _gymClasses.value = currentList
+
+                // Persistir en Firestore
+                if (userId.isNotEmpty()) {
+                    viewModelScope.launch {
+                        try {
+                            reservationRepository.cancelReservationByClassId(userId, classId)
+                            android.util.Log.d("Firestore", "Cancelación guardada exitosamente en Firestore")
+                        } catch (e: Exception) { 
+                            android.util.Log.e("Firestore", "Error al cancelar reserva en Firestore: ${e.message}", e)
+                        }
+                    }
+                }
+
                 return gymClass.name
             }
         }
         return ""
+    }
+
+    /**
+     * (Voz/IA) Cancela una reserva buscando por nombre de clase.
+     *
+     * @return true si se encontró y canceló, false en caso contrario
+     */
+    suspend fun cancelReservationByName(className: String): Boolean {
+        val currentList = _gymClasses.value?.toMutableList() ?: return false
+        val index = currentList.indexOfFirst {
+            it.name.equals(className, ignoreCase = true)
+        }
+
+        if (index == -1) return false
+        val gymClass = currentList[index]
+        if (!gymClass.isReserved) return false
+
+        // Actualizar localmente
+        currentList[index] = gymClass.copy(
+            isReserved = false,
+            availableSlots = gymClass.availableSlots + 1
+        )
+        _gymClasses.postValue(currentList)
+
+        // Persistir en Firestore
+        if (userId.isNotEmpty()) {
+            try {
+                reservationRepository.cancelReservationByClassName(userId, className)
+                android.util.Log.d("Firestore", "Cancelación (voz) guardada exitosamente en Firestore")
+            } catch (e: Exception) { 
+                android.util.Log.e("Firestore", "Error (voz) al cancelar reserva en Firestore: ${e.message}", e)
+            }
+        }
+
+        return true
+    }
+
+    /**
+     * Retorna un resumen de las reservas activas del usuario.
+     * Usado por el asistente para la función listReservations.
+     */
+    fun getReservationsSummary(): String {
+        val reserved = _gymClasses.value?.filter { it.isReserved } ?: emptyList()
+        if (reserved.isEmpty()) return "No tienes reservas activas."
+
+        return reserved.joinToString("\n") { gymClass ->
+            "• ${gymClass.name} — ${gymClass.schedule} (${gymClass.instructor})"
+        }
+    }
+
+    /**
+     * Retorna un resumen de las clases disponibles.
+     * Usado por el asistente para la función listAvailableClasses.
+     */
+    fun getAvailableClassesSummary(): String {
+        val classes = _gymClasses.value ?: emptyList()
+        return classes.joinToString("\n") { gymClass ->
+            val status = if (gymClass.isReserved) "✓ Reservada" else "${gymClass.availableSlots} cupos"
+            "• ${gymClass.name} — ${gymClass.schedule} (${gymClass.instructor}) [$status]"
+        }
+    }
+
+    /** Limpia el último evento de clase reservada */
+    fun clearLastReservedClass() {
+        _lastReservedClass.value = null
     }
 }
