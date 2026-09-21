@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dimensiones para tablets 7"+ (600dp de ancho mínimo) -->
+<resources>
+    <!-- Spacing / Padding — más amplio en tablets -->
+    <dimen name="screen_padding_horizontal">40dp</dimen>
+    <dimen name="content_padding">24dp</dimen>
+    <dimen name="section_spacing">32dp</dimen>
+
+    <!-- Cards — más anchas para aprovechar espacio -->
+    <dimen name="gym_class_card_width">320dp</dimen>
+
+    <!-- FAB -->
+    <dimen name="fab_margin_end">32dp</dimen>
+
+    <!-- Text Sizes — ligeramente más grandes -->
+    <dimen name="text_section_title">22sp</dimen>
+    <dimen name="text_card_title">20sp</dimen>
+    <dimen name="text_card_body">14sp</dimen>
+    <dimen name="text_button">13sp</dimen>
+
+    <!-- Login form max width — evita que se estire -->
+    <dimen name="login_form_max_width">480dp</dimen>
+</resources>
