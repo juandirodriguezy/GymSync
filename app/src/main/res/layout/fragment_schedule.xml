@@ -118,40 +118,47 @@
         android:layout_weight="1">
 
         <!-- Empty State -->
-        <LinearLayout
+        <ScrollView
             android:id="@+id/emptySchedule"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:padding="32dp"
+            android:fillViewport="true"
             android:visibility="gone">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="📅"
-                android:textSize="56sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/empty_schedule_title"
-                android:textColor="@color/gym_text_primary"
-                android:textSize="@dimen/text_section_title"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="@string/empty_schedule_subtitle"
-                android:textColor="@color/gym_text_secondary"
-                android:textSize="14sp" />
+                android:orientation="vertical"
+                android:padding="32dp">
 
-        </LinearLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="📅"
+                    android:textSize="40sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/empty_schedule_title"
+                    android:textColor="@color/gym_text_primary"
+                    android:textSize="@dimen/text_section_title"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:text="@string/empty_schedule_subtitle"
+                    android:textColor="@color/gym_text_secondary"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+        </ScrollView>
 
         <!-- Classes List -->
         <androidx.recyclerview.widget.RecyclerView

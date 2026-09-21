@@ -111,4 +111,13 @@
 
     <!-- Google Web Client ID -->
     <string name="default_web_client_id">83412044044-4pl1fl409dsobd3i2gppcb86s9d2tbfj.apps.googleusercontent.com</string>
+
+    <!-- Voice Assistant -->
+    <string name="assistant_thinking">Pensando…</string>
+    <string name="assistant_speaking">Respondiendo…</string>
+    <string name="assistant_error_connection">No pude conectarme. Verifica tu internet.</string>
+    <string name="assistant_error_mic">No se pudo activar el micrófono</string>
+    <string name="assistant_error_no_speech">No escuché nada. Intenta de nuevo.</string>
+    <string name="assistant_permission_needed">Necesito permiso del micrófono para escucharte</string>
+    <string name="assistant_user_said">Tú: %1$s</string>
 </resources>

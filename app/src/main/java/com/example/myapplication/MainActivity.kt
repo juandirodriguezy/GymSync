@@ -4,7 +4,6 @@ import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
@@ -82,18 +81,11 @@ class MainActivity : AppCompatActivity() {
             )
 
             // Insets laterales (para dispositivos con notch lateral o foldables)
-            binding.contentLayout.setPadding(
+            binding.main.setPadding(
                 systemBars.left, 0, systemBars.right, 0
             )
 
             insets
-        }
-
-        // Posicionar el FAB dinámicamente sobre el BottomNav después del layout
-        binding.bottomNav.post {
-            val fabParams = binding.fabAssistant.layoutParams as CoordinatorLayout.LayoutParams
-            fabParams.bottomMargin = binding.bottomNav.measuredHeight + dpToPx(16)
-            binding.fabAssistant.layoutParams = fabParams
         }
     }
 
@@ -143,6 +135,13 @@ class MainActivity : AppCompatActivity() {
             binding.toolbar.title = title
             binding.toolbar.subtitle = subtitle
 
+            // Ocultar FAB en Perfil (tapa el botón Cerrar Sesión)
+            if (item.itemId == R.id.nav_profile) {
+                binding.fabAssistant.hide()
+            } else {
+                binding.fabAssistant.show()
+            }
+
             true
         }
     }
@@ -173,10 +172,4 @@ class MainActivity : AppCompatActivity() {
             .commit()
     }
 
-    /**
-     * Convierte dp a px para cálculos de layout programáticos.
-     */
-    private fun dpToPx(dp: Int): Int {
-        return (dp * resources.displayMetrics.density).toInt()
-    }
 }

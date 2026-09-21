@@ -86,6 +86,29 @@
             android:textColor="@color/gym_text_secondary"
             android:textSize="13sp" />
 
+        <!-- ══════════════ USER MESSAGE ══════════════ -->
+        <TextView
+            android:id="@+id/tvUserMessage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:textColor="@color/gym_text_secondary"
+            android:textSize="14sp"
+            android:textStyle="italic"
+            android:visibility="gone" />
+
+        <!-- ══════════════ LOADING INDICATOR ══════════════ -->
+        <ProgressBar
+            android:id="@+id/progressThinking"
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginTop="12dp"
+            android:indeterminateTint="@color/gym_blue"
+            android:visibility="gone" />
+
         <!-- ══════════════ RESPONSE CARD ══════════════ -->
         <LinearLayout
             android:id="@+id/responseCard"

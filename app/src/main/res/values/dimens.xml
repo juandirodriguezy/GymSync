@@ -19,4 +19,7 @@
     <dimen name="text_card_title">18sp</dimen>
     <dimen name="text_card_body">13sp</dimen>
     <dimen name="text_button">12sp</dimen>
+
+    <!-- Forms -->
+    <dimen name="login_form_max_width">9999dp</dimen>
 </resources>

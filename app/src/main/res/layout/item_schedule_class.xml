@@ -21,7 +21,8 @@
 
         <!-- ── Time Column ── -->
         <LinearLayout
-            android:layout_width="52dp"
+            android:layout_width="wrap_content"
+            android:minWidth="52dp"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:orientation="vertical">
@@ -45,10 +46,10 @@
 
         </LinearLayout>
 
-        <!-- ── Blue Accent Bar ── -->
+        <!-- ── Accent Bar ── -->
         <View
             android:layout_width="3dp"
-            android:layout_height="48dp"
+            android:layout_height="match_parent"
             android:layout_marginStart="8dp"
             android:layout_marginEnd="12dp"
             android:background="@color/gym_blue" />
@@ -96,7 +97,8 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnReserve"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="wrap_content"
+            android:minHeight="36dp"
             android:text="@string/btn_reserve"
             android:textColor="@color/white"
             android:textSize="@dimen/text_button"

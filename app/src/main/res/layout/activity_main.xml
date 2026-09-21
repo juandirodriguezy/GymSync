@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -7,68 +7,67 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/gym_background"
-    android:fitsSystemWindows="false"
+    android:orientation="vertical"
     tools:context=".MainActivity">
 
-    <!-- ══════════════ STACKED CONTENT ══════════════ -->
-    <!-- LinearLayout con weight para que el fragmentContainer se adapte
-         automáticamente al espacio entre Toolbar y BottomNav en TODOS
-         los dispositivos, sin márgenes hardcodeados. -->
-    <LinearLayout
-        android:id="@+id/contentLayout"
+    <!-- TOOLBAR -->
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:layout_height="wrap_content"
+        android:minHeight="?attr/actionBarSize"
+        android:background="@color/white"
+        android:elevation="2dp"
+        app:title="@string/app_name"
+        app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge"
+        app:titleTextColor="@color/gym_blue"
+        app:subtitleTextColor="@color/gym_text_secondary" />
 
-        <!-- TOOLBAR -->
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="?attr/actionBarSize"
-            android:background="@color/white"
-            android:elevation="2dp"
-            app:title="@string/app_name"
-            app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge"
-            app:titleTextColor="@color/gym_blue"
-            app:subtitleTextColor="@color/gym_text_secondary" />
+    <!--
+        CONTENT AREA: FrameLayout con weight=1 llena el espacio entre
+        Toolbar y BottomNav. El FAB vive DENTRO de este espacio,
+        anclado abajo-derecha con layout_gravity. Así NUNCA puede
+        superponerse al BottomNav porque están en regiones separadas.
+    -->
+    <FrameLayout
+        android:id="@+id/contentArea"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-        <!-- FRAGMENT CONTAINER: weight=1 llena TODO el espacio restante -->
+        <!-- Fragment Container -->
         <FrameLayout
             android:id="@+id/fragmentContainer"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_height="match_parent" />
 
-        <!-- BOTTOM NAVIGATION -->
-        <com.google.android.material.bottomnavigation.BottomNavigationView
-            android:id="@+id/bottomNav"
-            android:layout_width="match_parent"
+        <!-- FAB ASISTENTE IA — dentro del contentArea, siempre arriba del BottomNav -->
+        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+            android:id="@+id/fabAssistant"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@color/white"
-            android:elevation="8dp"
-            app:itemIconTint="@color/bottom_nav_color"
-            app:itemTextColor="@color/bottom_nav_color"
-            app:labelVisibilityMode="labeled"
-            app:menu="@menu/bottom_nav_menu" />
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="@dimen/fab_margin_end"
+            android:layout_marginBottom="16dp"
+            android:text="@string/fab_assistant"
+            android:textColor="@color/white"
+            app:backgroundTint="@color/gym_blue"
+            app:icon="@drawable/ic_mic"
+            app:iconTint="@color/white"
+            app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Material3.FloatingActionButton" />
 
-    </LinearLayout>
+    </FrameLayout>
 
-    <!-- ══════════════ FAB ASISTENTE IA ══════════════ -->
-    <!-- Posicionado con layout_gravity. El margen inferior se ajusta
-         dinámicamente en código según la altura real del BottomNav. -->
-    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-        android:id="@+id/fabAssistant"
-        android:layout_width="wrap_content"
+    <!-- BOTTOM NAVIGATION -->
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="@dimen/fab_margin_end"
-        android:layout_marginBottom="@dimen/fab_default_margin_bottom"
-        android:text="@string/fab_assistant"
-        android:textColor="@color/white"
-        app:backgroundTint="@color/gym_blue"
-        app:icon="@drawable/ic_mic"
-        app:iconTint="@color/white"
-        app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Material3.FloatingActionButton" />
+        android:background="@color/white"
+        android:elevation="8dp"
+        app:itemIconTint="@color/bottom_nav_color"
+        app:itemTextColor="@color/bottom_nav_color"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_nav_menu" />
 
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+</LinearLayout>
