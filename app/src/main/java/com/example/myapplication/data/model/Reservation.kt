@@ -1,0 +1,37 @@
+package com.example.myapplication.data.model
+
+import com.google.firebase.Timestamp
+
+/**
+ * Modelo de una reserva de clase de gimnasio.
+ * Representa un documento en la colección `reservations/` de Firestore.
+ */
+data class Reservation(
+    val id: String = "",
+    val userId: String = "",
+    val classId: Int = 0,
+    val className: String = "",
+    val instructor: String = "",
+    val schedule: String = "",
+    val reservedAt: Timestamp = Timestamp.now(),
+    val status: String = STATUS_ACTIVE
+) {
+    /**
+     * Convierte la reserva a un Map para guardar en Firestore.
+     */
+    fun toMap(): Map<String, Any> = mapOf(
+        "userId" to userId,
+        "classId" to classId,
+        "className" to className,
+        "instructor" to instructor,
+        "schedule" to schedule,
+        "reservedAt" to reservedAt,
+        "status" to status
+    )
+
+    companion object {
+        const val STATUS_ACTIVE = "active"
+        const val STATUS_CANCELLED = "cancelled"
+        const val COLLECTION = "reservations"
+    }
+}

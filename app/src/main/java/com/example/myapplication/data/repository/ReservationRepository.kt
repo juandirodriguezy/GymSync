@@ -1,0 +1,167 @@
+package com.example.myapplication.data.repository
+
+import com.example.myapplication.data.model.GymClass
+import com.example.myapplication.data.model.Reservation
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * Repositorio de reservas en Firestore.
+ *
+ * Colección: `reservations/{autoId}`
+ * Cada documento representa una reserva de un usuario a una clase.
+ */
+class ReservationRepository {
+
+    private val db = FirebaseFirestore.getInstance()
+    private val collection = db.collection(Reservation.COLLECTION)
+
+    /**
+     * Crea una reserva para el usuario.
+     *
+     * @return El ID del documento creado en Firestore
+     * @throws Exception si la clase ya está reservada o falla Firestore
+     */
+    suspend fun reserveClass(userId: String, gymClass: GymClass): String {
+        // Verificar que no esté ya reservada
+        val existing = getActiveReservation(userId, gymClass.id)
+        if (existing != null) {
+            throw IllegalStateException("La clase ${gymClass.name} ya está reservada")
+        }
+
+        return suspendCancellableCoroutine { cont ->
+            val docRef = collection.document()
+            val reservation = Reservation(
+                id = docRef.id,
+                userId = userId,
+                classId = gymClass.id,
+                className = gymClass.name,
+                instructor = gymClass.instructor,
+                schedule = gymClass.schedule,
+                reservedAt = Timestamp.now(),
+                status = Reservation.STATUS_ACTIVE
+            )
+
+            docRef.set(reservation.toMap())
+                .addOnSuccessListener { cont.resume(docRef.id) }
+                .addOnFailureListener { cont.resumeWithException(it) }
+        }
+    }
+
+    /**
+     * Cancela una reserva activa de una clase por nombre.
+     *
+     * @return true si se canceló exitosamente
+     */
+    suspend fun cancelReservationByClassName(userId: String, className: String): Boolean {
+        return suspendCancellableCoroutine { cont ->
+            collection
+                .whereEqualTo("userId", userId)
+                .whereEqualTo("className", className)
+                .whereEqualTo("status", Reservation.STATUS_ACTIVE)
+                .get()
+                .addOnSuccessListener { snapshot ->
+                    if (snapshot.isEmpty) {
+                        cont.resume(false)
+                        return@addOnSuccessListener
+                    }
+
+                    val doc = snapshot.documents.first()
+                    doc.reference.update("status", Reservation.STATUS_CANCELLED)
+                        .addOnSuccessListener { cont.resume(true) }
+                        .addOnFailureListener { cont.resume(false) }
+                }
+                .addOnFailureListener { cont.resume(false) }
+        }
+    }
+
+    /**
+     * Cancela una reserva por classId.
+     */
+    suspend fun cancelReservationByClassId(userId: String, classId: Int): Boolean {
+        return suspendCancellableCoroutine { cont ->
+            collection
+                .whereEqualTo("userId", userId)
+                .whereEqualTo("classId", classId)
+                .whereEqualTo("status", Reservation.STATUS_ACTIVE)
+                .get()
+                .addOnSuccessListener { snapshot ->
+                    if (snapshot.isEmpty) {
+                        cont.resume(false)
+                        return@addOnSuccessListener
+                    }
+
+                    val doc = snapshot.documents.first()
+                    doc.reference.update("status", Reservation.STATUS_CANCELLED)
+                        .addOnSuccessListener { cont.resume(true) }
+                        .addOnFailureListener { cont.resume(false) }
+                }
+                .addOnFailureListener { cont.resume(false) }
+        }
+    }
+
+    /**
+     * Carga todas las reservas activas del usuario.
+     */
+    suspend fun loadUserReservations(userId: String): List<Reservation> {
+        return suspendCancellableCoroutine { cont ->
+            collection
+                .whereEqualTo("userId", userId)
+                .whereEqualTo("status", Reservation.STATUS_ACTIVE)
+                .get()
+                .addOnSuccessListener { snapshot ->
+                    val reservations = snapshot.documents.mapNotNull { doc ->
+                        try {
+                            Reservation(
+                                id = doc.id,
+                                userId = doc.getString("userId") ?: "",
+                                classId = (doc.getLong("classId") ?: 0).toInt(),
+                                className = doc.getString("className") ?: "",
+                                instructor = doc.getString("instructor") ?: "",
+                                schedule = doc.getString("schedule") ?: "",
+                                reservedAt = doc.getTimestamp("reservedAt") ?: Timestamp.now(),
+                                status = doc.getString("status") ?: Reservation.STATUS_ACTIVE
+                            )
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                    cont.resume(reservations)
+                }
+                .addOnFailureListener {
+                    cont.resume(emptyList())
+                }
+        }
+    }
+
+    /**
+     * Verifica si una clase específica está reservada por el usuario.
+     */
+    private suspend fun getActiveReservation(userId: String, classId: Int): Reservation? {
+        return suspendCancellableCoroutine { cont ->
+            collection
+                .whereEqualTo("userId", userId)
+                .whereEqualTo("classId", classId)
+                .whereEqualTo("status", Reservation.STATUS_ACTIVE)
+                .get()
+                .addOnSuccessListener { snapshot ->
+                    if (snapshot.isEmpty) {
+                        cont.resume(null)
+                    } else {
+                        val doc = snapshot.documents.first()
+                        cont.resume(
+                            Reservation(
+                                id = doc.id,
+                                classId = (doc.getLong("classId") ?: 0).toInt(),
+                                className = doc.getString("className") ?: ""
+                            )
+                        )
+                    }
+                }
+                .addOnFailureListener { cont.resume(null) }
+        }
+    }
+}

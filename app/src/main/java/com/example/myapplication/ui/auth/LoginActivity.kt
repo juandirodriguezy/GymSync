@@ -2,6 +2,7 @@ package com.example.myapplication.ui.auth
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import android.util.Patterns
 import android.view.View
 import androidx.activity.enableEdgeToEdge
@@ -43,8 +44,21 @@ class LoginActivity : AppCompatActivity() {
     private var isRegisterMode = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Instalar la Splash Screen antes de super.onCreate
+        installSplashScreen()
+
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Verificar si es la primera vez que se abre la app (Onboarding)
+        val prefs = getSharedPreferences("GymSyncPrefs", android.content.Context.MODE_PRIVATE)
+        val hasSeenOnboarding = prefs.getBoolean("hasSeenOnboarding", false)
+
+        if (!hasSeenOnboarding) {
+            startActivity(Intent(this, com.example.myapplication.ui.onboarding.OnboardingActivity::class.java))
+            finish()
+            return
+        }
 
         auth = FirebaseAuth.getInstance()
 

@@ -168,6 +168,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun loadFragment(fragment: Fragment) {
         supportFragmentManager.beginTransaction()
+            .setCustomAnimations(R.anim.fade_in, R.anim.fade_out)
             .replace(R.id.fragmentContainer, fragment)
             .commit()
     }
