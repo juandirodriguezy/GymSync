@@ -31,8 +31,8 @@ class OnboardingActivity : AppCompatActivity() {
             val prefs = getSharedPreferences("GymSyncPrefs", Context.MODE_PRIVATE)
             prefs.edit().putBoolean("hasSeenOnboarding", true).apply()
 
-            // Navegar a MainActivity
-            startActivity(Intent(this, MainActivity::class.java))
+            // Navegar a LoginActivity
+            startActivity(Intent(this, com.example.myapplication.ui.auth.LoginActivity::class.java))
             finish()
         }
     }

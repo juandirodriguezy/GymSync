@@ -27,6 +27,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import android.content.Context
+import android.media.AudioManager
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -96,24 +98,27 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
         binding.webViewRetell.addJavascriptInterface(
             RetellBridge(
                 onAgentStartTalking = {
-                    requireActivity().runOnUiThread {
+                    activity?.runOnUiThread {
+                        if (_binding == null) return@runOnUiThread
                         binding.tvAssistantStatus.text = "Asistente hablando..."
                         binding.progressThinking.visibility = View.GONE
                     }
                 },
                 onAgentStopTalking = {
-                    requireActivity().runOnUiThread {
+                    activity?.runOnUiThread {
+                        if (_binding == null) return@runOnUiThread
                         binding.tvAssistantStatus.text = "Asistente escuchando..."
                     }
                 },
                 onCallEnded = {
-                    requireActivity().runOnUiThread {
+                    activity?.runOnUiThread {
                         isCallActive = false
                         resetStatusText()
                     }
                 },
                 onError = { errorMsg ->
-                    requireActivity().runOnUiThread {
+                    activity?.runOnUiThread {
+                        if (_binding == null) return@runOnUiThread
                         isCallActive = false
                         resetStatusText()
                         Toast.makeText(requireContext(), "Error: $errorMsg", Toast.LENGTH_SHORT).show()
@@ -194,6 +199,7 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
                     
                     withContext(Dispatchers.Main) {
                         isCallActive = true
+                        setSpeakerphoneOn(true)
                         binding.webViewRetell.evaluateJavascript("startCall('$accessToken')", null)
                         binding.tvAssistantStatus.text = "Conectado. Habla ahora."
                         binding.progressThinking.visibility = View.GONE
@@ -218,11 +224,13 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
         if (isCallActive) {
             binding.webViewRetell.evaluateJavascript("endCall()", null)
             isCallActive = false
+            setSpeakerphoneOn(false)
         }
         resetStatusText()
     }
 
     private fun resetStatusText() {
+        if (_binding == null) return
         binding.tvAssistantStatus.text = getString(R.string.assistant_greeting, viewModel.userName)
         binding.tvAssistantHint.text = "Toca para hablar con el asistente"
         binding.progressThinking.visibility = View.GONE
@@ -230,7 +238,27 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        setSpeakerphoneOn(false)
         stopRetellCall()
         _binding = null
+    }
+
+    private fun setSpeakerphoneOn(on: Boolean) {
+        try {
+            val audioManager = requireContext().getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (on) {
+                activity?.volumeControlStream = AudioManager.STREAM_VOICE_CALL
+                audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn = true
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn = false
+                audioManager.mode = AudioManager.MODE_NORMAL
+                activity?.volumeControlStream = AudioManager.STREAM_MUSIC
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 }

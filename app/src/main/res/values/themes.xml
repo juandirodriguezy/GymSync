@@ -23,7 +23,7 @@
         <!-- Set the splash screen background, animated icon, and animation duration. -->
         <item name="windowSplashScreenBackground">@color/gym_blue</item>
         <!-- Use windowSplashScreenAnimatedIcon to add a drawable or an animated drawable -->
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_gymsync_logo</item>
         <!-- Set the theme of the Activity that directly follows your splash screen. -->
         <item name="postSplashScreenTheme">@style/Theme.MyApplication</item>
     </style>
