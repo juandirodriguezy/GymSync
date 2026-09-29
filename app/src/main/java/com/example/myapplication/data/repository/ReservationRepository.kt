@@ -4,6 +4,9 @@ import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.data.model.Reservation
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -104,7 +107,47 @@ class ReservationRepository {
     }
 
     /**
-     * Carga todas las reservas activas del usuario.
+     * Escucha en tiempo real las reservas activas del usuario.
+     * Se dispara automáticamente cuando Make.com inserta un nuevo documento.
+     *
+     * Nota: Make.com no envía el campo `reservedAt`, por eso se trata como
+     * opcional (usa Timestamp.now() como valor por defecto).
+     */
+    fun observeActiveReservations(userId: String): Flow<List<Reservation>> = callbackFlow {
+        val listenerRegistration = collection
+            .whereEqualTo("userId", userId)
+            .whereEqualTo("status", Reservation.STATUS_ACTIVE)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+
+                val reservations = snapshot?.documents?.mapNotNull { doc ->
+                    try {
+                        Reservation(
+                            id = doc.id,
+                            userId = doc.getString("userId") ?: "",
+                            classId = (doc.getLong("classId") ?: 0).toInt(),
+                            className = doc.getString("className") ?: "",
+                            instructor = doc.getString("instructor") ?: "",
+                            schedule = doc.getString("schedule") ?: "",
+                            reservedAt = doc.getTimestamp("reservedAt") ?: Timestamp.now(),
+                            status = doc.getString("status") ?: Reservation.STATUS_ACTIVE
+                        )
+                    } catch (_: Exception) {
+                        null
+                    }
+                } ?: emptyList()
+
+                trySend(reservations)
+            }
+
+        awaitClose { listenerRegistration.remove() }
+    }
+
+    /**
+     * Carga todas las reservas activas del usuario (lectura única).
      */
     suspend fun loadUserReservations(userId: String): List<Reservation> {
         return suspendCancellableCoroutine { cont ->

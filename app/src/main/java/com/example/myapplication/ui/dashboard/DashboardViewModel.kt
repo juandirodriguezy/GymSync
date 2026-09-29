@@ -10,6 +10,9 @@ import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.data.model.Membership
 import com.example.myapplication.data.repository.ReservationRepository
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -32,6 +35,9 @@ class DashboardViewModel : ViewModel() {
 
     // ── Repositorio de reservas ──
     private val reservationRepository = ReservationRepository()
+
+    // ── Job del listener en tiempo real (para cancelarlo si se reinicia) ──
+    private var observeJob: Job? = null
 
     // ── Clases del gimnasio ──
     private val _gymClasses = MutableLiveData<List<GymClass>>()
@@ -66,7 +72,7 @@ class DashboardViewModel : ViewModel() {
 
     init {
         loadDummyData()
-        loadReservationsFromFirestore()
+        startObservingReservations()
     }
 
     /**
@@ -124,25 +130,53 @@ class DashboardViewModel : ViewModel() {
     }
 
     /**
-     * Carga las reservas activas del usuario desde Firestore
-     * y marca las clases correspondientes como reservadas.
+     * Inicia la escucha reactiva en tiempo real de las reservas del usuario.
+     * Cada vez que Make.com (o la propia app) inserta/modifica/elimina un
+     * documento en la colección `reservations`, este Flow se dispara
+     * automáticamente y la UI se actualiza sin intervención del usuario.
      */
-    private fun loadReservationsFromFirestore() {
+    private fun startObservingReservations() {
+        if (userId.isEmpty()) return
+
+        observeJob?.cancel()
+        observeJob = viewModelScope.launch {
+            reservationRepository.observeActiveReservations(userId)
+                .catch { /* Si Firestore falla, mantener datos locales */ }
+                .collectLatest { reservations ->
+                    applyReservations(reservations.map { it.classId }.toSet())
+                }
+        }
+    }
+
+    /**
+     * Aplica los IDs de las clases reservadas al listado local de GymClasses.
+     * Reutilizado por la escucha reactiva y la recarga manual.
+     */
+    private fun applyReservations(reservedClassIds: Set<Int>) {
+        // Partimos de los datos base (sin reservas) para evitar
+        // decrementos acumulativos en availableSlots.
+        loadDummyData()
+        val updatedClasses = _gymClasses.value?.map { gymClass ->
+            if (gymClass.id in reservedClassIds) {
+                gymClass.copy(isReserved = true, availableSlots = gymClass.availableSlots - 1)
+            } else {
+                gymClass
+            }
+        }
+        _gymClasses.value = updatedClasses ?: emptyList()
+    }
+
+    /**
+     * Recarga manual (lectura única). Se mantiene como fallback
+     * para disparar desde AssistantBottomSheetFragment al colgar la llamada.
+     */
+    fun loadReservationsFromFirestore() {
         if (userId.isEmpty()) return
 
         viewModelScope.launch {
             try {
                 val reservations = reservationRepository.loadUserReservations(userId)
-                val reservedClassIds = reservations.map { it.classId }.toSet()
-
-                val updatedClasses = _gymClasses.value?.map { gymClass ->
-                    if (gymClass.id in reservedClassIds) {
-                        gymClass.copy(isReserved = true, availableSlots = gymClass.availableSlots - 1)
-                    } else {
-                        gymClass
-                    }
-                }
-                _gymClasses.value = updatedClasses ?: emptyList()
+                applyReservations(reservations.map { it.classId }.toSet())
             } catch (_: Exception) {
                 // Si Firestore falla, mantener datos locales
             }

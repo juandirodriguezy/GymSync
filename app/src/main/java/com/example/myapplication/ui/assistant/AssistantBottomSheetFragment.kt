@@ -113,6 +113,7 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
                 onCallEnded = {
                     activity?.runOnUiThread {
                         isCallActive = false
+                        viewModel.loadReservationsFromFirestore()
                         resetStatusText()
                     }
                 },
