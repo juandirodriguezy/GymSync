@@ -102,9 +102,6 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
                         if (_binding == null) return@runOnUiThread
                         binding.tvAssistantStatus.text = "Asistente hablando..."
                         binding.progressThinking.visibility = View.GONE
-                        // Delay de 800ms para que WebRTC termine de inicializar
-                        // sus tracks de audio antes de forzar el altavoz
-                        binding.root.postDelayed({ forceSpeaker() }, 800)
                     }
                 },
                 onAgentStopTalking = {
@@ -184,6 +181,14 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
             try {
                 val json = JSONObject().apply {
                     put("agent_id", AGENT_ID)
+                    
+                    val userEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email ?: ""
+                    val userName = viewModel.userName ?: ""
+                    
+                    put("retell_llm_dynamic_variables", JSONObject().apply {
+                        put("user_email", userEmail)
+                        put("user_name", userName)
+                    })
                 }
 
                 val requestBody = json.toString().toRequestBody("application/json".toMediaType())
@@ -227,7 +232,6 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
         if (isCallActive) {
             binding.webViewRetell.evaluateJavascript("endCall()", null)
             isCallActive = false
-            releaseSpeaker()
         }
         resetStatusText()
     }
@@ -241,65 +245,7 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
-        releaseSpeaker()
         stopRetellCall()
         _binding = null
-    }
-
-    /**
-     * Fuerza la salida de audio al altavoz principal DESPUÉS de que
-     * Chromium/WebRTC ya configuró MODE_IN_COMMUNICATION internamente.
-     *
-     * En Android 12+ usa setCommunicationDevice (API moderna).
-     * En Android < 12 usa setSpeakerphoneOn (API legacy).
-     *
-     * NO toca audioManager.mode — dejamos que Chromium lo maneje.
-     */
-    private fun forceSpeaker() {
-        try {
-            val audioManager = requireContext()
-                .getSystemService(Context.AUDIO_SERVICE) as AudioManager
-
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                // Android 12+: API moderna
-                val devices = audioManager.availableCommunicationDevices
-                val speaker = devices.firstOrNull {
-                    it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-                }
-                if (speaker != null) {
-                    audioManager.setCommunicationDevice(speaker)
-                }
-            } else {
-                // Android < 12: API legacy
-                @Suppress("DEPRECATION")
-                audioManager.isSpeakerphoneOn = true
-            }
-
-            activity?.volumeControlStream = AudioManager.STREAM_VOICE_CALL
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    /**
-     * Limpia el enrutamiento forzado y restaura el control de volumen
-     * a multimedia al cerrar la llamada.
-     */
-    private fun releaseSpeaker() {
-        try {
-            val audioManager = requireContext()
-                .getSystemService(Context.AUDIO_SERVICE) as AudioManager
-
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                audioManager.clearCommunicationDevice()
-            } else {
-                @Suppress("DEPRECATION")
-                audioManager.isSpeakerphoneOn = false
-            }
-
-            activity?.volumeControlStream = AudioManager.STREAM_MUSIC
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
     }
 }
