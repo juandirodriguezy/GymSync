@@ -62,10 +62,15 @@ class LoginActivity : AppCompatActivity() {
 
         auth = FirebaseAuth.getInstance()
 
-        // Si ya tiene sesión activa, ir directo a MainActivity
-        if (auth.currentUser != null) {
-            goToMain()
-            return
+        // Si ya tiene sesión activa, verificar que tenga el correo verificado
+        val currentUser = auth.currentUser
+        if (currentUser != null) {
+            if (currentUser.isEmailVerified || currentUser.providerData.any { it.providerId == GoogleAuthProvider.PROVIDER_ID }) {
+                goToMain()
+                return
+            } else {
+                auth.signOut()
+            }
         }
 
         binding = ActivityLoginBinding.inflate(layoutInflater)
@@ -123,8 +128,18 @@ class LoginActivity : AppCompatActivity() {
         showLoading(true)
         auth.signInWithEmailAndPassword(email, password)
             .addOnSuccessListener { result ->
-                result.user?.let { saveAndNavigate(it) }
-                    ?: showError(getString(R.string.error_login_failed))
+                val user = result.user
+                if (user != null) {
+                    if (user.isEmailVerified) {
+                        saveAndNavigate(user)
+                    } else {
+                        showLoading(false)
+                        auth.signOut()
+                        showError("Por favor, verifica tu correo electrónico antes de ingresar.")
+                    }
+                } else {
+                    showError(getString(R.string.error_login_failed))
+                }
             }
             .addOnFailureListener { e ->
                 showLoading(false)
@@ -150,7 +165,20 @@ class LoginActivity : AppCompatActivity() {
                         displayName = nameFromEmail
                     }
                     user.updateProfile(profileUpdates)
-                        .addOnCompleteListener { saveAndNavigate(user) }
+                        .addOnCompleteListener {
+                            user.sendEmailVerification().addOnCompleteListener {
+                                auth.signOut()
+                                showLoading(false)
+                                Snackbar.make(binding.root, "Registro exitoso. Revisa tu correo para verificar tu cuenta.", Snackbar.LENGTH_LONG)
+                                    .setBackgroundTint(getColor(R.color.gym_blue))
+                                    .setTextColor(getColor(R.color.white))
+                                    .show()
+                                
+                                // Cambiar a modo login automáticamente
+                                isRegisterMode = false
+                                updateMode()
+                            }
+                        }
                 } else {
                     showError(getString(R.string.error_register_failed))
                 }

@@ -80,7 +80,8 @@ service cloud.firestore {
     function emailMatchesToken(email) {
       return email is string &&
              email.size() <= 254 &&
-             email == request.auth.token.email;
+             email == request.auth.token.email &&
+             request.auth.token.email_verified == true;
     }
 
     // =============================================================
