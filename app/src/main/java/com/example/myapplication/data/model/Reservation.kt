@@ -33,5 +33,12 @@ data class Reservation(
         const val STATUS_ACTIVE = "active"
         const val STATUS_CANCELLED = "cancelled"
         const val COLLECTION = "reservations"
+
+        /**
+         * ID determinista de una reserva: `{userId}_{classId}`.
+         * Las reglas de Firestore exigen este formato para las reservas creadas
+         * desde la app, garantizando una sola reserva por usuario y clase.
+         */
+        fun buildId(userId: String, classId: Int): String = "${userId}_$classId"
     }
 }

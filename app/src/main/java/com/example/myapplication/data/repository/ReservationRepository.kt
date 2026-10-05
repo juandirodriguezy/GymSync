@@ -3,6 +3,7 @@ package com.example.myapplication.data.repository
 import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.data.model.Reservation
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -29,26 +30,32 @@ class ReservationRepository {
      * @throws Exception si la clase ya está reservada o falla Firestore
      */
     suspend fun reserveClass(userId: String, gymClass: GymClass): String {
-        // Verificar que no esté ya reservada
+        // Verificar que no esté ya reservada (cubre también reservas antiguas
+        // o creadas por Make.com con ID aleatorio)
         val existing = getActiveReservation(userId, gymClass.id)
         if (existing != null) {
             throw IllegalStateException("La clase ${gymClass.name} ya está reservada")
         }
 
         return suspendCancellableCoroutine { cont ->
-            val docRef = collection.document()
-            val reservation = Reservation(
-                id = docRef.id,
-                userId = userId,
-                classId = gymClass.id,
-                className = gymClass.name,
-                instructor = gymClass.instructor,
-                schedule = gymClass.schedule,
-                reservedAt = Timestamp.now(),
-                status = Reservation.STATUS_ACTIVE
+            // ID determinista: una sola reserva posible por usuario y clase.
+            // Las reglas de seguridad exigen este formato, lo que impide duplicados
+            // desde el servidor. Si existe una reserva cancelada con este ID,
+            // set() la reemplaza (reactivación permitida por las reglas).
+            val docRef = collection.document(Reservation.buildId(userId, gymClass.id))
+
+            val data = mapOf(
+                "userId" to userId,
+                "classId" to gymClass.id,
+                "className" to gymClass.name,
+                "instructor" to gymClass.instructor,
+                "schedule" to gymClass.schedule,
+                // Fecha asignada por el servidor: las reglas exigen reservedAt == request.time
+                "reservedAt" to FieldValue.serverTimestamp(),
+                "status" to Reservation.STATUS_ACTIVE
             )
 
-            docRef.set(reservation.toMap())
+            docRef.set(data)
                 .addOnSuccessListener { cont.resume(docRef.id) }
                 .addOnFailureListener { cont.resumeWithException(it) }
         }
