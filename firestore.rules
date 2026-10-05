@@ -1,0 +1,221 @@
+rules_version = '2';
+
+// ===============================================================
+// GymSync - Reglas de Seguridad de Cloud Firestore
+// Proyecto: gymsync-db6c0
+// ===============================================================
+//
+// NOTA: Make.com escribe en `reservations` y lee `users` mediante la
+// API REST con OAuth/IAM de Google Cloud, por lo que NO pasa por estas
+// reglas. Estas reglas solo aplican a la app Android (SDK cliente con
+// Firebase Auth). Todo lo que no esté listado aquí queda DENEGADO.
+//
+// ===============================================================
+// Modelo de datos asumido
+// ===============================================================
+//
+// Colección: users
+// ID del documento: uid de Firebase Auth
+// Campos (exactamente 14 al crear):
+//   - uid: string (== ID del documento, inmutable)
+//   - displayName: string (0..100) - editable
+//   - email: string (<=254, == email del token de Auth) - editable
+//   - photoUrl: string (0..2048, puede ser vacío) - editable
+//   - membershipType: string (== 'Básico' al crear, inmutable para el cliente)
+//   - membershipStatus: string (== 'Activo' al crear, inmutable para el cliente)
+//   - membershipExpiry: string (<=50, ej. '15 de Diciembre, 2026')
+//   - classesThisMonth: int (== 0 al crear, inmutable para el cliente)
+//   - totalClassesAttended: int (== 0 al crear, inmutable para el cliente)
+//   - weight: number (0..1000)
+//   - height: number (0..1000)
+//   - fitnessGoal: string (<=100)
+//   - emergencyContact: string (<=100)
+//   - joinDate: int (epoch en milisegundos)
+//
+// Colección: reservations
+// ID del documento:
+//   - Nuevas (cliente): '{userId}_{classId}' (determinista, evita duplicados)
+//   - Antiguas / Make.com: ID aleatorio (solo lectura y cancelación)
+// Campos (exactamente 7 en escrituras del cliente):
+//   - userId: string (== request.auth.uid, inmutable)
+//   - classId: int (1..5, inmutable)
+//   - className: string (1..50)
+//   - instructor: string (<=50)
+//   - schedule: string (<=50)
+//   - reservedAt: timestamp (FieldValue.serverTimestamp() => == request.time)
+//   - status: 'active' | 'cancelled'
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =============================================================
+    // Funciones auxiliares
+    // =============================================================
+
+    // ¿El usuario ha iniciado sesión?
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // ¿El usuario autenticado es el dueño indicado?
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Valida un string con longitud mínima y máxima
+    function isStringInRange(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    // Claves modificadas entre el documento actual y el nuevo
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // ¿El email enviado coincide con el email verificado por Firebase Auth?
+    // CRÍTICO: Make.com busca usuarios por email para asignar reservas,
+    // así que un usuario no debe poder suplantar el email de otro.
+    function emailMatchesToken(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             email == request.auth.token.email;
+    }
+
+    // =============================================================
+    // Validadores de dominio: users
+    // =============================================================
+
+    // Campos editables por el cliente en cada login
+    function isValidUserEditableFields(data) {
+      return isStringInRange(data.displayName, 0, 100) &&
+             emailMatchesToken(data.email) &&
+             isStringInRange(data.photoUrl, 0, 2048);
+    }
+
+    // Documento completo de usuario nuevo (exactamente 14 campos)
+    function isValidNewUser(data, userId) {
+      let fields = ['uid', 'displayName', 'email', 'photoUrl',
+                    'membershipType', 'membershipStatus', 'membershipExpiry',
+                    'classesThisMonth', 'totalClassesAttended',
+                    'weight', 'height', 'fitnessGoal', 'emergencyContact',
+                    'joinDate'];
+      return data.keys().hasAll(fields) &&
+             data.keys().hasOnly(fields) &&
+             data.uid is string && data.uid == userId &&
+             isValidUserEditableFields(data) &&
+             // Valores de membresía fijos: evita auto-asignarse un plan superior
+             data.membershipType == 'Básico' &&
+             data.membershipStatus == 'Activo' &&
+             isStringInRange(data.membershipExpiry, 0, 50) &&
+             // Contadores iniciales en cero: evita inflar estadísticas
+             data.classesThisMonth is int && data.classesThisMonth == 0 &&
+             data.totalClassesAttended is int && data.totalClassesAttended == 0 &&
+             data.weight is number && data.weight >= 0 && data.weight <= 1000 &&
+             data.height is number && data.height >= 0 && data.height <= 1000 &&
+             isStringInRange(data.fitnessGoal, 0, 100) &&
+             isStringInRange(data.emergencyContact, 0, 100) &&
+             // joinDate en milisegundos; se tolera 1 día de desfase del reloj del dispositivo
+             data.joinDate is int && data.joinDate > 0 &&
+             data.joinDate <= request.time.toMillis() + 86400000;
+    }
+
+    // Actualización: solo displayName, email y photoUrl.
+    // affectedKeys puede estar vacío (login con los mismos valores) y se permite.
+    function isValidUserUpdate() {
+      return changedKeys().hasOnly(['displayName', 'email', 'photoUrl']) &&
+             isValidUserEditableFields(request.resource.data);
+    }
+
+    // =============================================================
+    // Validadores de dominio: reservations
+    // =============================================================
+
+    // Documento completo de reserva activa (exactamente 7 campos),
+    // usado tanto en create como en la reactivación (update rama B).
+    function isValidActiveReservation(data, reservationId) {
+      let fields = ['userId', 'classId', 'className', 'instructor',
+                    'schedule', 'reservedAt', 'status'];
+      return data.keys().hasAll(fields) &&
+             data.keys().hasOnly(fields) &&
+             // Propiedad: solo puede reservar para sí mismo
+             data.userId is string && data.userId == request.auth.uid &&
+             data.classId is int && data.classId >= 1 && data.classId <= 5 &&
+             // ID determinista '{userId}_{classId}': hace imposible un segundo
+             // documento para la misma clase desde el cliente
+             reservationId == data.userId + '_' + string(data.classId) &&
+             isStringInRange(data.className, 1, 50) &&
+             isStringInRange(data.instructor, 0, 50) &&
+             isStringInRange(data.schedule, 0, 50) &&
+             // Debe venir de FieldValue.serverTimestamp()
+             data.reservedAt is timestamp && data.reservedAt == request.time &&
+             data.status == 'active';
+    }
+
+    // Rama A: cancelar una reserva activa propia (nueva o antigua).
+    // Solo cambia 'status'; no exige el resto del esquema porque los
+    // documentos antiguos / de Make.com pueden no tener reservedAt o
+    // tener campos extra.
+    function isValidCancel() {
+      return resource.data.userId == request.auth.uid &&
+             resource.data.status == 'active' &&
+             request.resource.data.status == 'cancelled' &&
+             changedKeys().hasOnly(['status']);
+    }
+
+    // Rama B: reactivar una reserva cancelada propia con set().
+    // El documento nuevo debe ser válido exactamente como en create y
+    // conservar userId y classId.
+    function isValidReReserve(reservationId) {
+      return resource.data.userId == request.auth.uid &&
+             resource.data.status == 'cancelled' &&
+             isValidActiveReservation(request.resource.data, reservationId) &&
+             request.resource.data.userId == resource.data.userId &&
+             request.resource.data.classId == resource.data.classId;
+    }
+
+    // =============================================================
+    // Colección: users
+    // =============================================================
+    match /users/{userId} {
+      // Solo el dueño lee su perfil (contiene PII: email)
+      allow get: if isOwner(userId);
+      // No se necesita listar usuarios desde el cliente
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidNewUser(request.resource.data, userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidUserUpdate();
+
+      // El cliente nunca elimina perfiles
+      allow delete: if false;
+    }
+
+    // =============================================================
+    // Colección: reservations
+    // =============================================================
+    match /reservations/{reservationId} {
+      // get y list solo de reservas propias. Las consultas del cliente
+      // siempre filtran por userId == auth.uid, por lo que son compatibles.
+      allow read: if isAuthenticated() &&
+                     resource.data.userId == request.auth.uid;
+
+      // Crear: documento nuevo con ID determinista y esquema estricto
+      allow create: if isAuthenticated() &&
+                       isValidActiveReservation(request.resource.data, reservationId);
+
+      // Actualizar: cancelar (A) o reactivar una cancelada (B).
+      // active -> active queda denegado (no hay duplicados ni re-escrituras).
+      allow update: if isAuthenticated() &&
+                       (isValidCancel() || isValidReReserve(reservationId));
+
+      // El cliente nunca elimina reservas
+      allow delete: if false;
+    }
+
+    // Todo lo demás queda denegado por defecto (no hay más bloques match).
+  }
+}
