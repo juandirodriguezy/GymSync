@@ -13,6 +13,9 @@ import com.example.myapplication.databinding.FragmentReservationsBinding
 import com.example.myapplication.ui.adapter.ReservationAdapter
 import com.example.myapplication.ui.dashboard.DashboardViewModel
 import com.google.android.material.snackbar.Snackbar
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
  * Fragment de "Mis Reservas".
@@ -71,6 +74,15 @@ class ReservationsFragment : Fragment() {
                 binding.emptyState.visibility = View.GONE
                 binding.rvReservations.visibility = View.VISIBLE
                 reservationAdapter.submitList(reserved)
+            }
+        }
+        
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.errorEvents.collectLatest { errorMessage ->
+                Snackbar.make(binding.root, errorMessage, Snackbar.LENGTH_LONG)
+                    .setBackgroundTint(ContextCompat.getColor(requireContext(), R.color.gym_red))
+                    .setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
+                    .show()
             }
         }
     }

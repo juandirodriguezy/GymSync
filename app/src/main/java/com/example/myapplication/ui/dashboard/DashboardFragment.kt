@@ -13,6 +13,10 @@ import com.example.myapplication.databinding.FragmentDashboardBinding
 import com.example.myapplication.ui.adapter.GymClassAdapter
 import com.google.android.material.snackbar.Snackbar
 
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
 /**
  * Fragment del Dashboard principal.
  * Muestra las próximas clases en un RecyclerView horizontal y la tarjeta de membresía.
@@ -73,7 +77,14 @@ class DashboardFragment : Fragment() {
 
     private fun observeViewModel() {
         viewModel.gymClasses.observe(viewLifecycleOwner) { classes ->
-            gymClassAdapter.submitList(classes)
+            if (classes.isEmpty()) {
+                binding.emptyDashboardClasses.visibility = View.VISIBLE
+                binding.rvGymClasses.visibility = View.GONE
+            } else {
+                binding.emptyDashboardClasses.visibility = View.GONE
+                binding.rvGymClasses.visibility = View.VISIBLE
+                gymClassAdapter.submitList(classes)
+            }
         }
 
         viewModel.membership.observe(viewLifecycleOwner) { membership ->
@@ -91,6 +102,15 @@ class DashboardFragment : Fragment() {
             val dotColor = if (membership.isActive) R.color.gym_green else R.color.gym_red
             binding.viewStatusDot.backgroundTintList =
                 ContextCompat.getColorStateList(requireContext(), dotColor)
+        }
+        
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.errorEvents.collectLatest { errorMessage ->
+                Snackbar.make(binding.root, errorMessage, Snackbar.LENGTH_LONG)
+                    .setBackgroundTint(ContextCompat.getColor(requireContext(), R.color.gym_red))
+                    .setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
+                    .show()
+            }
         }
     }
 

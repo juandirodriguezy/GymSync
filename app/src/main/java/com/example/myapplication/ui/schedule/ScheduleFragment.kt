@@ -13,6 +13,9 @@ import com.example.myapplication.databinding.FragmentScheduleBinding
 import com.example.myapplication.ui.adapter.ScheduleClassAdapter
 import com.example.myapplication.ui.dashboard.DashboardViewModel
 import com.google.android.material.snackbar.Snackbar
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
  * Fragment de Horario Semanal.
@@ -100,6 +103,15 @@ class ScheduleFragment : Fragment() {
                 binding.emptySchedule.visibility = View.GONE
                 binding.rvScheduleClasses.visibility = View.VISIBLE
                 scheduleAdapter.submitList(classes)
+            }
+        }
+        
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.errorEvents.collectLatest { errorMessage ->
+                Snackbar.make(binding.root, errorMessage, Snackbar.LENGTH_LONG)
+                    .setBackgroundTint(ContextCompat.getColor(requireContext(), R.color.gym_red))
+                    .setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
+                    .show()
             }
         }
     }

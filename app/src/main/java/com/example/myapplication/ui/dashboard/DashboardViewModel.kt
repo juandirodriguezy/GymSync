@@ -11,6 +11,8 @@ import com.example.myapplication.data.model.Membership
 import com.example.myapplication.data.repository.ReservationRepository
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -38,6 +40,10 @@ class DashboardViewModel : ViewModel() {
 
     // ── Job del listener en tiempo real (para cancelarlo si se reinicia) ──
     private var observeJob: Job? = null
+
+    // ── Eventos de error para la UI ──
+    private val _errorEvents = MutableSharedFlow<String>()
+    val errorEvents = _errorEvents.asSharedFlow()
 
     // ── Clases del gimnasio ──
     private val _gymClasses = MutableLiveData<List<GymClass>>()
@@ -216,6 +222,21 @@ class DashboardViewModel : ViewModel() {
                             android.util.Log.d("Firestore", "Reserva guardada exitosamente en Firestore")
                         } catch (e: Exception) {
                             android.util.Log.e("Firestore", "Error al guardar reserva en Firestore: ${e.message}", e)
+                            
+                            // Revertir el estado local
+                            val revertList = _gymClasses.value?.toMutableList() ?: return@launch
+                            val revertIndex = revertList.indexOfFirst { it.id == classId }
+                            if (revertIndex != -1) {
+                                revertList[revertIndex] = currentList[revertIndex].copy(
+                                    isReserved = false,
+                                    availableSlots = currentList[revertIndex].availableSlots + 1
+                                )
+                                _gymClasses.value = revertList
+                                _lastReservedClass.value = null
+                            }
+                            
+                            // Notificar a la UI
+                            _errorEvents.emit("Error de conexión: No se pudo confirmar la reserva.")
                         }
                     }
                 }
@@ -259,6 +280,23 @@ class DashboardViewModel : ViewModel() {
                 android.util.Log.d("Firestore", "Reserva (voz) guardada exitosamente en Firestore")
             } catch (e: Exception) { 
                 android.util.Log.e("Firestore", "Error (voz) al guardar reserva en Firestore: ${e.message}", e)
+                
+                // Revertir
+                val revertList = _gymClasses.value?.toMutableList()
+                if (revertList != null) {
+                    val revertIndex = revertList.indexOfFirst { it.id == gymClass.id }
+                    if (revertIndex != -1) {
+                        revertList[revertIndex] = currentList[index].copy(
+                            isReserved = false,
+                            availableSlots = currentList[index].availableSlots + 1
+                        )
+                        _gymClasses.postValue(revertList)
+                        _lastReservedClass.postValue(null)
+                    }
+                }
+                
+                _errorEvents.emit("Error de conexión: No se pudo reservar (asistente).")
+                return null
             }
         }
 
@@ -290,6 +328,20 @@ class DashboardViewModel : ViewModel() {
                             android.util.Log.d("Firestore", "Cancelación guardada exitosamente en Firestore")
                         } catch (e: Exception) { 
                             android.util.Log.e("Firestore", "Error al cancelar reserva en Firestore: ${e.message}", e)
+                            
+                            // Revertir el estado local
+                            val revertList = _gymClasses.value?.toMutableList() ?: return@launch
+                            val revertIndex = revertList.indexOfFirst { it.id == classId }
+                            if (revertIndex != -1) {
+                                revertList[revertIndex] = currentList[revertIndex].copy(
+                                    isReserved = true,
+                                    availableSlots = currentList[revertIndex].availableSlots - 1
+                                )
+                                _gymClasses.value = revertList
+                            }
+                            
+                            // Notificar a la UI
+                            _errorEvents.emit("Error de conexión: No se pudo cancelar la reserva.")
                         }
                     }
                 }
@@ -329,6 +381,22 @@ class DashboardViewModel : ViewModel() {
                 android.util.Log.d("Firestore", "Cancelación (voz) guardada exitosamente en Firestore")
             } catch (e: Exception) { 
                 android.util.Log.e("Firestore", "Error (voz) al cancelar reserva en Firestore: ${e.message}", e)
+                
+                // Revertir
+                val revertList = _gymClasses.value?.toMutableList()
+                if (revertList != null) {
+                    val revertIndex = revertList.indexOfFirst { it.name.equals(className, ignoreCase = true) }
+                    if (revertIndex != -1) {
+                        revertList[revertIndex] = currentList[index].copy(
+                            isReserved = true,
+                            availableSlots = currentList[index].availableSlots - 1
+                        )
+                        _gymClasses.postValue(revertList)
+                    }
+                }
+                
+                _errorEvents.emit("Error de conexión: No se pudo cancelar (asistente).")
+                return false
             }
         }
 
