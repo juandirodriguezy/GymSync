@@ -11,6 +11,14 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /**
  * Repositorio de reservas en Firestore.
@@ -22,42 +30,40 @@ class ReservationRepository {
 
     private val db = FirebaseFirestore.getInstance()
     private val collection = db.collection(Reservation.COLLECTION)
+    
+    private val client = OkHttpClient()
+    private val WEBHOOK_URL = " https://mastiff-plural-imperial.ngrok-free.dev/webhook-test/crear-reserva" // [REEMPLAZAR POSTERIORMENTE]
 
     /**
-     * Crea una reserva para el usuario.
+     * Crea una reserva para el usuario enviando una petición HTTP (Webhook) al servidor de automatización (n8n).
+     * El servidor será el encargado de insertar finalmente en Firestore.
      *
-     * @return El ID del documento creado en Firestore
-     * @throws Exception si la clase ya está reservada o falla Firestore
+     * @throws Exception si la clase ya está reservada o si falla la petición HTTP.
      */
-    suspend fun reserveClass(userId: String, gymClass: GymClass): String {
-        // Verificar que no esté ya reservada (cubre también reservas antiguas
-        // o creadas por Make.com con ID aleatorio)
+    suspend fun reserveClassViaWebhook(userId: String, gymClass: GymClass) = withContext(Dispatchers.IO) {
         val existing = getActiveReservation(userId, gymClass.id)
         if (existing != null) {
             throw IllegalStateException("La clase ${gymClass.name} ya está reservada")
         }
 
-        return suspendCancellableCoroutine { cont ->
-            // ID determinista: una sola reserva posible por usuario y clase.
-            // Las reglas de seguridad exigen este formato, lo que impide duplicados
-            // desde el servidor. Si existe una reserva cancelada con este ID,
-            // set() la reemplaza (reactivación permitida por las reglas).
-            val docRef = collection.document(Reservation.buildId(userId, gymClass.id))
+        val json = JSONObject().apply {
+            put("userId", userId)
+            put("classId", gymClass.id)
+            put("className", gymClass.name)
+            put("instructor", gymClass.instructor)
+            put("schedule", gymClass.schedule)
+            put("status", Reservation.STATUS_ACTIVE)
+        }
 
-            val data = mapOf(
-                "userId" to userId,
-                "classId" to gymClass.id,
-                "className" to gymClass.name,
-                "instructor" to gymClass.instructor,
-                "schedule" to gymClass.schedule,
-                // Fecha asignada por el servidor: las reglas exigen reservedAt == request.time
-                "reservedAt" to FieldValue.serverTimestamp(),
-                "status" to Reservation.STATUS_ACTIVE
-            )
+        val body = json.toString().toRequestBody("application/json".toMediaTypeOrNull())
+        val request = Request.Builder()
+            .url(WEBHOOK_URL)
+            .post(body)
+            .build()
 
-            docRef.set(data)
-                .addOnSuccessListener { cont.resume(docRef.id) }
-                .addOnFailureListener { cont.resumeWithException(it) }
+        val response = client.newCall(request).execute()
+        if (!response.isSuccessful) {
+            throw IOException("HTTP Error: ${response.code}")
         }
     }
 

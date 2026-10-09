@@ -195,63 +195,61 @@ class DashboardViewModel : ViewModel() {
     }
 
     /**
-     * Reserva una clase por ID.
-     * Actualiza localmente + persiste en Firestore.
-     *
-     * @return El nombre de la clase reservada, o cadena vacía si no se pudo.
+     * Inicia el proceso de reserva mediante Webhook.
+     * Muestra estado de "Procesando..." en la UI (isLoading) hasta recibir respuesta.
      */
-    fun reserveClass(classId: Int): String {
-        val currentList = _gymClasses.value?.toMutableList() ?: return ""
+    fun reserveClass(classId: Int) {
+        val currentList = _gymClasses.value?.toMutableList() ?: return
         val index = currentList.indexOfFirst { it.id == classId }
 
         if (index != -1) {
             val gymClass = currentList[index]
-            if (!gymClass.isReserved && gymClass.availableSlots > 0) {
-                currentList[index] = gymClass.copy(
-                    isReserved = true,
-                    availableSlots = gymClass.availableSlots - 1
-                )
+            if (!gymClass.isReserved && gymClass.availableSlots > 0 && !gymClass.isLoading) {
+                // 1. Mostrar estado de carga en la UI local
+                currentList[index] = gymClass.copy(isLoading = true)
                 _gymClasses.value = currentList
-                _lastReservedClass.value = gymClass
-
-                // Persistir en Firestore
+                
                 if (userId.isNotEmpty()) {
                     viewModelScope.launch {
                         try {
-                            reservationRepository.reserveClass(userId, gymClass)
-                            android.util.Log.d("Firestore", "Reserva guardada exitosamente en Firestore")
-                        } catch (e: Exception) {
-                            android.util.Log.e("Firestore", "Error al guardar reserva en Firestore: ${e.message}", e)
+                            // 2. Ejecutar petición Webhook
+                            reservationRepository.reserveClassViaWebhook(userId, gymClass)
+                            android.util.Log.d("Webhook", "Reserva enviada exitosamente")
                             
-                            // Revertir el estado local
+                            // 3. Quitar estado de carga.
+                            // NO ponemos isReserved = true, dejaremos que el SnapshotListener lo haga
+                            val updatedList = _gymClasses.value?.toMutableList() ?: return@launch
+                            val updatedIndex = updatedList.indexOfFirst { it.id == classId }
+                            if (updatedIndex != -1) {
+                                updatedList[updatedIndex] = updatedList[updatedIndex].copy(isLoading = false)
+                                _gymClasses.value = updatedList
+                            }
+                            
+                        } catch (e: Exception) {
+                            android.util.Log.e("Webhook", "Error al guardar reserva: ${e.message}", e)
+                            
+                            // Revertir el estado de carga
                             val revertList = _gymClasses.value?.toMutableList() ?: return@launch
                             val revertIndex = revertList.indexOfFirst { it.id == classId }
                             if (revertIndex != -1) {
-                                revertList[revertIndex] = currentList[revertIndex].copy(
-                                    isReserved = false,
-                                    availableSlots = currentList[revertIndex].availableSlots + 1
-                                )
+                                revertList[revertIndex] = revertList[revertIndex].copy(isLoading = false)
                                 _gymClasses.value = revertList
-                                _lastReservedClass.value = null
                             }
                             
                             // Notificar a la UI
-                            _errorEvents.emit("Error de conexión: No se pudo confirmar la reserva.")
+                            _errorEvents.emit("Error de conexión: No se pudo enviar la reserva.")
                         }
                     }
                 }
-
-                return gymClass.name
             }
         }
-        return ""
     }
 
     /**
      * Reserva una clase por nombre (usado por el asistente de voz).
-     * Busca la clase por nombre (case-insensitive) y la reserva.
+     * Busca la clase por nombre (case-insensitive) y envía Webhook.
      *
-     * @return La GymClass reservada, o null si no se encontró/no se pudo
+     * @return La GymClass sobre la cual se disparó el webhook, o null si no se pudo.
      */
     suspend fun reserveClassByName(className: String): GymClass? {
         val currentList = _gymClasses.value?.toMutableList() ?: return null
@@ -262,36 +260,36 @@ class DashboardViewModel : ViewModel() {
         if (index == -1) return null
 
         val gymClass = currentList[index]
-        if (gymClass.isReserved) return null
-        if (gymClass.availableSlots <= 0) return null
+        if (gymClass.isReserved || gymClass.availableSlots <= 0 || gymClass.isLoading) return null
 
-        // Actualizar localmente
-        currentList[index] = gymClass.copy(
-            isReserved = true,
-            availableSlots = gymClass.availableSlots - 1
-        )
+        // Mostrar estado de carga (el asistente hablará asumiendo que procesa)
+        currentList[index] = gymClass.copy(isLoading = true)
         _gymClasses.postValue(currentList)
-        _lastReservedClass.postValue(gymClass)
 
-        // Persistir en Firestore
+        // Petición Webhook
         if (userId.isNotEmpty()) {
             try {
-                reservationRepository.reserveClass(userId, gymClass)
-                android.util.Log.d("Firestore", "Reserva (voz) guardada exitosamente en Firestore")
-            } catch (e: Exception) { 
-                android.util.Log.e("Firestore", "Error (voz) al guardar reserva en Firestore: ${e.message}", e)
+                reservationRepository.reserveClassViaWebhook(userId, gymClass)
+                android.util.Log.d("Webhook", "Reserva (voz) enviada exitosamente")
                 
-                // Revertir
+                // Éxito: Quitamos carga
+                val updatedList = _gymClasses.value?.toMutableList() ?: return gymClass
+                val updatedIndex = updatedList.indexOfFirst { it.id == gymClass.id }
+                if (updatedIndex != -1) {
+                    updatedList[updatedIndex] = updatedList[updatedIndex].copy(isLoading = false)
+                    _gymClasses.postValue(updatedList)
+                }
+                
+            } catch (e: Exception) { 
+                android.util.Log.e("Webhook", "Error (voz) al guardar reserva: ${e.message}", e)
+                
+                // Revertir carga
                 val revertList = _gymClasses.value?.toMutableList()
                 if (revertList != null) {
                     val revertIndex = revertList.indexOfFirst { it.id == gymClass.id }
                     if (revertIndex != -1) {
-                        revertList[revertIndex] = currentList[index].copy(
-                            isReserved = false,
-                            availableSlots = currentList[index].availableSlots + 1
-                        )
+                        revertList[revertIndex] = revertList[revertIndex].copy(isLoading = false)
                         _gymClasses.postValue(revertList)
-                        _lastReservedClass.postValue(null)
                     }
                 }
                 

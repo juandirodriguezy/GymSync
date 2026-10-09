@@ -62,7 +62,13 @@ class GymClassAdapter(
             binding.tvSlots.setTextColor(ContextCompat.getColor(context, slotsColor))
 
             // Estado del botón Reservar
-            if (gymClass.isReserved) {
+            if (gymClass.isLoading) {
+                binding.btnReserve.text = "Procesando..."
+                binding.btnReserve.isEnabled = false
+                binding.btnReserve.backgroundTintList = ColorStateList.valueOf(
+                    ContextCompat.getColor(context, R.color.gym_text_secondary)
+                )
+            } else if (gymClass.isReserved) {
                 binding.btnReserve.text = context.getString(R.string.btn_reserved)
                 binding.btnReserve.isEnabled = false
                 binding.btnReserve.backgroundTintList = ColorStateList.valueOf(

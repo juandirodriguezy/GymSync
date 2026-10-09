@@ -12,5 +12,6 @@ data class GymClass(
     val instructor: String,
     val availableSlots: Int,
     val isReserved: Boolean = false,
-    val days: List<String> = emptyList()
+    val days: List<String> = emptyList(),
+    val isLoading: Boolean = false
 )

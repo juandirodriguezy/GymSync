@@ -56,21 +56,8 @@ class DashboardActivity : AppCompatActivity() {
      */
     private fun setupRecyclerView() {
         gymClassAdapter = GymClassAdapter { gymClass ->
-            val className = viewModel.reserveClass(gymClass.id)
-            if (className.isNotEmpty()) {
-                Snackbar.make(
-                    binding.main,
-                    getString(R.string.class_reserved, className),
-                    Snackbar.LENGTH_SHORT
-                ).setBackgroundTint(ContextCompat.getColor(this, R.color.gym_green))
-                    .setTextColor(ContextCompat.getColor(this, R.color.white))
-                    .show()
-            } else {
-                Snackbar.make(
-                    binding.main,
-                    getString(R.string.class_already_reserved),
-                    Snackbar.LENGTH_SHORT
-                ).show()
+            if (!gymClass.isLoading && !gymClass.isReserved) {
+                viewModel.reserveClass(gymClass.id)
             }
         }
 

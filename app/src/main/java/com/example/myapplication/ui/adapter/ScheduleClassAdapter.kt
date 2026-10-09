@@ -62,7 +62,11 @@ class ScheduleClassAdapter(
             binding.tvSlots.setTextColor(ContextCompat.getColor(context, slotsColor))
 
             // Estado del botón
-            if (gymClass.isReserved) {
+            if (gymClass.isLoading) {
+                binding.btnReserve.text = "Procesando..."
+                binding.btnReserve.isEnabled = false
+                binding.btnReserve.alpha = 0.6f
+            } else if (gymClass.isReserved) {
                 binding.btnReserve.text = context.getString(R.string.btn_reserved)
                 binding.btnReserve.isEnabled = false
                 binding.btnReserve.alpha = 0.6f

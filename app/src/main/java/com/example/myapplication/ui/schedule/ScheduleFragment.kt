@@ -48,21 +48,8 @@ class ScheduleFragment : Fragment() {
 
     private fun setupRecyclerView() {
         scheduleAdapter = ScheduleClassAdapter { gymClass ->
-            val className = viewModel.reserveClass(gymClass.id)
-            if (className.isNotEmpty()) {
-                Snackbar.make(
-                    binding.root,
-                    getString(R.string.class_reserved, className),
-                    Snackbar.LENGTH_SHORT
-                ).setBackgroundTint(ContextCompat.getColor(requireContext(), R.color.gym_green))
-                    .setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
-                    .show()
-            } else {
-                Snackbar.make(
-                    binding.root,
-                    getString(R.string.class_already_reserved),
-                    Snackbar.LENGTH_SHORT
-                ).show()
+            if (!gymClass.isLoading && !gymClass.isReserved) {
+                viewModel.reserveClass(gymClass.id)
             }
         }
 
