@@ -12,7 +12,7 @@ data class Reservation(
     val classId: Int = 0,
     val className: String = "",
     val instructor: String = "",
-    val schedule: String = "",
+    val startTime: String = "",
     val reservedAt: Timestamp = Timestamp.now(),
     val status: String = STATUS_ACTIVE
 ) {
@@ -24,7 +24,7 @@ data class Reservation(
         "classId" to classId,
         "className" to className,
         "instructor" to instructor,
-        "schedule" to schedule,
+        "startTime" to startTime,
         "reservedAt" to reservedAt,
         "status" to status
     )

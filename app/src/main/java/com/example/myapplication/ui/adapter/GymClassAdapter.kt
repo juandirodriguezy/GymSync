@@ -49,7 +49,7 @@ class GymClassAdapter(
 
             // Datos de la clase
             binding.tvClassName.text = gymClass.name
-            binding.tvSchedule.text = gymClass.schedule
+            binding.tvSchedule.text = com.example.myapplication.utils.DateFormatter.formatToDayTime(gymClass.startTime)
             binding.tvInstructor.text = gymClass.instructor
             binding.tvSlots.text = context.getString(R.string.slots_format, gymClass.availableSlots)
 

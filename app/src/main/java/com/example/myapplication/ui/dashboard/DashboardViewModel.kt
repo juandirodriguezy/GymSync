@@ -1,4 +1,4 @@
-package com.example.myapplication.ui.dashboard
+﻿package com.example.myapplication.ui.dashboard
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MediatorLiveData
@@ -61,10 +61,11 @@ class DashboardViewModel : ViewModel() {
     /** Clases filtradas por el día seleccionado. Se actualiza reactivamente. */
     val classesForSelectedDay: LiveData<List<GymClass>> = MediatorLiveData<List<GymClass>>().apply {
         addSource(_gymClasses) { classes ->
-            value = classes.filter { (_selectedDay.value ?: "Lun") in it.days }
+            val day = _selectedDay.value ?: "Lun"
+            value = classes.filter { com.example.myapplication.utils.DateFormatter.getShortDayOfWeek(it.startTime).equals(day, ignoreCase = true) }
         }
         addSource(_selectedDay) { day ->
-            value = _gymClasses.value?.filter { day in it.days } ?: emptyList()
+            value = _gymClasses.value?.filter { com.example.myapplication.utils.DateFormatter.getShortDayOfWeek(it.startTime).equals(day, ignoreCase = true) } ?: emptyList()
         }
     }
 
@@ -82,49 +83,45 @@ class DashboardViewModel : ViewModel() {
     }
 
     /**
-     * Carga datos de clases. En el futuro podría venir de Firestore.
+     * Carga datos de clases. Usando ZonedDateTime para fechas dinámicas.
      */
     private fun loadDummyData() {
+        val now = java.time.ZonedDateTime.now()
         _gymClasses.value = listOf(
             GymClass(
                 id = 1,
                 name = "Spinning",
-                schedule = "Lun-Mié-Vie 7:00 AM",
+                startTime = now.plusDays(1).withHour(7).withMinute(0).toInstant().toString(),
                 instructor = "Carlos López",
-                availableSlots = 5,
-                days = listOf("Lun", "Mié", "Vie")
+                availableSlots = 5
             ),
             GymClass(
                 id = 2,
                 name = "CrossFit",
-                schedule = "Mar-Jue 6:30 PM",
+                startTime = now.plusDays(2).withHour(18).withMinute(30).toInstant().toString(),
                 instructor = "Ana Martínez",
-                availableSlots = 3,
-                days = listOf("Mar", "Jue")
+                availableSlots = 3
             ),
             GymClass(
                 id = 3,
                 name = "Yoga",
-                schedule = "Lun-Mié 8:00 AM",
+                startTime = now.plusDays(3).withHour(8).withMinute(0).toInstant().toString(),
                 instructor = "Laura García",
-                availableSlots = 8,
-                days = listOf("Lun", "Mié")
+                availableSlots = 8
             ),
             GymClass(
                 id = 4,
                 name = "Zumba",
-                schedule = "Mar-Jue-Sáb 5:00 PM",
+                startTime = now.plusDays(0).withHour(17).withMinute(0).toInstant().toString(),
                 instructor = "Pedro Ruiz",
-                availableSlots = 2,
-                days = listOf("Mar", "Jue", "Sáb")
+                availableSlots = 2
             ),
             GymClass(
                 id = 5,
                 name = "Pilates",
-                schedule = "Lun-Vie 9:00 AM",
+                startTime = now.plusDays(1).withHour(9).withMinute(0).toInstant().toString(),
                 instructor = "María Torres",
-                availableSlots = 6,
-                days = listOf("Lun", "Vie")
+                availableSlots = 6
             )
         )
 
@@ -410,7 +407,7 @@ class DashboardViewModel : ViewModel() {
         if (reserved.isEmpty()) return "No tienes reservas activas."
 
         return reserved.joinToString("\n") { gymClass ->
-            "• ${gymClass.name} — ${gymClass.schedule} (${gymClass.instructor})"
+            "• ${gymClass.name} — ${com.example.myapplication.utils.DateFormatter.formatToDayTime(gymClass.startTime)} (${gymClass.instructor})"
         }
     }
 
@@ -422,7 +419,7 @@ class DashboardViewModel : ViewModel() {
         val classes = _gymClasses.value ?: emptyList()
         return classes.joinToString("\n") { gymClass ->
             val status = if (gymClass.isReserved) "✓ Reservada" else "${gymClass.availableSlots} cupos"
-            "• ${gymClass.name} — ${gymClass.schedule} (${gymClass.instructor}) [$status]"
+            "• ${gymClass.name} — ${com.example.myapplication.utils.DateFormatter.formatToDayTime(gymClass.startTime)} (${gymClass.instructor}) [$status]"
         }
     }
 

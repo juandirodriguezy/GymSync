@@ -44,10 +44,9 @@ class ScheduleClassAdapter(
         fun bind(gymClass: GymClass) {
             val context = binding.root.context
 
-            // Extraer hora y período del schedule (ej: "Lun-Mié-Vie 7:00 AM")
-            val timeParts = gymClass.schedule.substringAfter(" ").split(" ")
-            binding.tvTime.text = timeParts.getOrElse(0) { "" }
-            binding.tvTimePeriod.text = timeParts.getOrElse(1) { "" }
+            val (time, period) = com.example.myapplication.utils.DateFormatter.formatToTimeParts(gymClass.startTime)
+            binding.tvTime.text = time
+            binding.tvTimePeriod.text = period
 
             binding.tvClassName.text = gymClass.name
             binding.tvInstructor.text = gymClass.instructor

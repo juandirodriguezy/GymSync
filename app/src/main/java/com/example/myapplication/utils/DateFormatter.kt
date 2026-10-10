@@ -1,0 +1,75 @@
+package com.example.myapplication.utils
+
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+object DateFormatter {
+    private val zoneId = ZoneId.systemDefault()
+    private val locale = Locale("es", "ES")
+
+    private fun parseDate(isoString: String): ZonedDateTime {
+        return try {
+            ZonedDateTime.parse(isoString)
+        } catch (e: Exception) {
+            Instant.parse(isoString).atZone(zoneId)
+        }
+    }
+
+    /**
+     * Devuelve la fecha formateada como "Mar, 6:30 PM".
+     * Ideal para tarjetas de clase.
+     */
+    fun formatToDayTime(isoString: String): String {
+        return try {
+            val dateTime = parseDate(isoString)
+            val formatter = DateTimeFormatter.ofPattern("EEE, h:mm a", locale)
+            dateTime.format(formatter).replaceFirstChar { it.uppercase() }
+        } catch (e: Exception) {
+            isoString // Fallback si no es ISO válido
+        }
+    }
+
+    /**
+     * Devuelve la fecha formateada en partes para el ScheduleClassAdapter.
+     * Ejemplo: "6:30" y "PM".
+     */
+    fun formatToTimeParts(isoString: String): Pair<String, String> {
+        return try {
+            val dateTime = parseDate(isoString)
+            val time = dateTime.format(DateTimeFormatter.ofPattern("h:mm", locale))
+            val period = dateTime.format(DateTimeFormatter.ofPattern("a", locale))
+            Pair(time, period)
+        } catch (e: Exception) {
+            val parts = isoString.substringAfter(" ").split(" ")
+            Pair(parts.getOrElse(0) { "" }, parts.getOrElse(1) { "" })
+        }
+    }
+
+    /**
+     * Devuelve el día abreviado como "Lun", "Mar" para el filtro del ScheduleFragment.
+     */
+    fun getShortDayOfWeek(isoString: String): String {
+        return try {
+            val dateTime = parseDate(isoString)
+            val dayStr = dateTime.format(DateTimeFormatter.ofPattern("EEE", locale))
+            
+            // Reemplazamos acentos típicos de Locale(es) para el filtrado, o usamos la inicial mayúscula
+            val day = dayStr.replaceFirstChar { it.uppercase() }
+            when (day) {
+                "Sáb.", "Sáb", "Sab", "Sab." -> "Sáb"
+                "Mié.", "Mié", "Mie", "Mie." -> "Mié"
+                "Lun.", "Lun" -> "Lun"
+                "Mar.", "Mar" -> "Mar"
+                "Jue.", "Jue" -> "Jue"
+                "Vie.", "Vie" -> "Vie"
+                "Dom.", "Dom" -> "Dom"
+                else -> day.replace(".", "")
+            }
+        } catch (e: Exception) {
+            ""
+        }
+    }
+}

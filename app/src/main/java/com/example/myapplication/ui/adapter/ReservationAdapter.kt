@@ -1,4 +1,4 @@
-package com.example.myapplication.ui.adapter
+﻿package com.example.myapplication.ui.adapter
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -40,7 +40,7 @@ class ReservationAdapter(
 
         fun bind(gymClass: GymClass) {
             binding.tvClassName.text = gymClass.name
-            binding.tvSchedule.text = gymClass.schedule
+            binding.tvSchedule.text = com.example.myapplication.utils.DateFormatter.formatToDayTime(gymClass.startTime)
             binding.tvInstructor.text = gymClass.instructor
 
             binding.btnCancel.setOnClickListener {

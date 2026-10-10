@@ -1,4 +1,4 @@
-package com.example.myapplication.data.repository
+﻿package com.example.myapplication.data.repository
 
 import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.data.model.Reservation
@@ -51,7 +51,7 @@ class ReservationRepository {
             put("classId", gymClass.id)
             put("className", gymClass.name)
             put("instructor", gymClass.instructor)
-            put("schedule", gymClass.schedule)
+            put("startTime", gymClass.startTime)
             put("status", Reservation.STATUS_ACTIVE)
         }
 
@@ -141,10 +141,10 @@ class ReservationRepository {
                         Reservation(
                             id = doc.id,
                             userId = doc.getString("userId") ?: "",
-                            classId = (doc.getLong("classId") ?: 0).toInt(),
+                            classId = doc.getLong("classId")?.toInt() ?: doc.getString("classId")?.toIntOrNull() ?: 0,
                             className = doc.getString("className") ?: "",
                             instructor = doc.getString("instructor") ?: "",
-                            schedule = doc.getString("schedule") ?: "",
+                            startTime = doc.getString("startTime") ?: "",
                             reservedAt = doc.getTimestamp("reservedAt") ?: Timestamp.now(),
                             status = doc.getString("status") ?: Reservation.STATUS_ACTIVE
                         )
@@ -174,10 +174,10 @@ class ReservationRepository {
                             Reservation(
                                 id = doc.id,
                                 userId = doc.getString("userId") ?: "",
-                                classId = (doc.getLong("classId") ?: 0).toInt(),
+                                classId = doc.getLong("classId")?.toInt() ?: doc.getString("classId")?.toIntOrNull() ?: 0,
                                 className = doc.getString("className") ?: "",
                                 instructor = doc.getString("instructor") ?: "",
-                                schedule = doc.getString("schedule") ?: "",
+                                startTime = doc.getString("startTime") ?: "",
                                 reservedAt = doc.getTimestamp("reservedAt") ?: Timestamp.now(),
                                 status = doc.getString("status") ?: Reservation.STATUS_ACTIVE
                             )
@@ -211,7 +211,7 @@ class ReservationRepository {
                         cont.resume(
                             Reservation(
                                 id = doc.id,
-                                classId = (doc.getLong("classId") ?: 0).toInt(),
+                                classId = doc.getLong("classId")?.toInt() ?: doc.getString("classId")?.toIntOrNull() ?: 0,
                                 className = doc.getString("className") ?: ""
                             )
                         )
