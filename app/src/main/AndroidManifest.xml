@@ -22,7 +22,7 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Login es ahora la pantalla de entrada -->
+        <!-- Pantalla de Inicio / Autenticación -->
         <activity
             android:name=".ui.auth.LoginActivity"
             android:theme="@style/Theme.App.Starting"
@@ -34,7 +34,7 @@
             </intent-filter>
         </activity>
 
-        <!-- MainActivity ya no es LAUNCHER -->
+        <!-- Contenedor Principal (Dashboard) -->
         <activity
             android:name=".MainActivity"
             android:exported="false"

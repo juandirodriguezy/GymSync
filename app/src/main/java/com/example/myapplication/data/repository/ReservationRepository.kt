@@ -1,4 +1,4 @@
-﻿package com.example.myapplication.data.repository
+package com.example.myapplication.data.repository
 
 import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.data.model.Reservation
@@ -32,7 +32,7 @@ class ReservationRepository {
     private val collection = db.collection(Reservation.COLLECTION)
     
     private val client = OkHttpClient()
-    private val WEBHOOK_URL = " https://mastiff-plural-imperial.ngrok-free.dev/webhook-test/crear-reserva" // [REEMPLAZAR POSTERIORMENTE]
+    private val WEBHOOK_URL = " https://mastiff-plural-imperial.ngrok-free.dev/webhook-test/crear-reserva" // URL del Webhook de N8n/Make para la creación de reservas
 
     /**
      * Crea una reserva para el usuario enviando una petición HTTP (Webhook) al servidor de automatización (n8n).
@@ -141,6 +141,7 @@ class ReservationRepository {
                         Reservation(
                             id = doc.id,
                             userId = doc.getString("userId") ?: "",
+                            // classId se valida como Number o String para tolerar diferencias de serialización en n8n/Make
                             classId = doc.getLong("classId")?.toInt() ?: doc.getString("classId")?.toIntOrNull() ?: 0,
                             className = doc.getString("className") ?: "",
                             instructor = doc.getString("instructor") ?: "",
@@ -174,6 +175,7 @@ class ReservationRepository {
                             Reservation(
                                 id = doc.id,
                                 userId = doc.getString("userId") ?: "",
+                                // classId se valida como Number o String para tolerar diferencias de serialización en n8n/Make
                                 classId = doc.getLong("classId")?.toInt() ?: doc.getString("classId")?.toIntOrNull() ?: 0,
                                 className = doc.getString("className") ?: "",
                                 instructor = doc.getString("instructor") ?: "",

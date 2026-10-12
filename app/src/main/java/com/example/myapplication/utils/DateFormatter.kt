@@ -10,6 +10,11 @@ object DateFormatter {
     private val zoneId = ZoneId.systemDefault()
     private val locale = Locale("es", "ES")
 
+    /**
+     * Parsea una fecha tolerando tanto el estándar ISO-8601 estricto (Instant, ej: "2026-10-11T12:00:00Z")
+     * como cadenas extendidas con zona horaria regional (ZonedDateTime, ej: "...[America/Bogota]").
+     * Previene fallos ante discrepancias de serialización en servicios externos o Webhooks.
+     */
     private fun parseDate(isoString: String): ZonedDateTime {
         return try {
             ZonedDateTime.parse(isoString)

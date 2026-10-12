@@ -10,6 +10,12 @@
     android:orientation="vertical"
     tools:context=".MainActivity">
 
+    <!-- 
+        Nota Edge-to-Edge: No se usa android:fitsSystemWindows="true" aquí
+        porque los WindowInsets se aplican programáticamente en MainActivity.kt
+        para controlar exactamente el padding del Toolbar y BottomNavigationView.
+    -->
+
     <!-- TOOLBAR -->
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"

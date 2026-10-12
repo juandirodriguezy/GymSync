@@ -1,4 +1,4 @@
-﻿package com.example.myapplication.ui.dashboard
+package com.example.myapplication.ui.dashboard
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MediatorLiveData
@@ -8,7 +8,9 @@ import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.data.model.Membership
+import com.example.myapplication.data.model.UserProfile
 import com.example.myapplication.data.repository.ReservationRepository
+import com.example.myapplication.data.repository.UserRepository
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -20,26 +22,46 @@ import kotlinx.coroutines.launch
 /**
  * ViewModel compartido (scoped a la Activity).
  * Gestiona las clases del gimnasio, membresía, horario por día,
- * y datos del perfil. Los datos del usuario vienen de Firebase Auth.
+ * y datos del perfil. Los datos del usuario y membresía se sincronizan
+ * en tiempo real con Firestore y Firebase Auth.
  *
  * Las reservas se persisten en Firestore via [ReservationRepository].
  */
 class DashboardViewModel : ViewModel() {
 
-    // ── Datos del usuario (desde Firebase Auth) ──
+    // ── Datos del usuario (Firebase Auth + Firestore) ──
     private val currentUser = FirebaseAuth.getInstance().currentUser
-    val userName: String = currentUser?.displayName?.split(" ")?.firstOrNull() ?: "Usuario"
-    val userFullName: String = currentUser?.displayName ?: "Usuario"
-    val userEmail: String = currentUser?.email ?: ""
-    val classesThisMonth: Int = 12
-
     private val userId: String = currentUser?.uid ?: ""
 
-    // ── Repositorio de reservas ──
+    // ── Repositorios ──
     private val reservationRepository = ReservationRepository()
+    private val userRepository = UserRepository()
 
-    // ── Job del listener en tiempo real (para cancelarlo si se reinicia) ──
+    // ── Jobs de listeners en tiempo real ──
     private var observeJob: Job? = null
+    private var userObserveJob: Job? = null
+
+    // ── Perfil del usuario en Firestore ──
+    private val _userProfile = MutableLiveData<UserProfile?>()
+    val userProfile: LiveData<UserProfile?> = _userProfile
+
+    val userName: String
+        get() = _userProfile.value?.displayName?.split(" ")?.firstOrNull()
+            ?: currentUser?.displayName?.split(" ")?.firstOrNull()
+            ?: "Usuario"
+
+    val userFullName: String
+        get() = _userProfile.value?.displayName?.ifEmpty { null }
+            ?: currentUser?.displayName?.ifEmpty { null }
+            ?: "Usuario"
+
+    val userEmail: String
+        get() = _userProfile.value?.email?.ifEmpty { null }
+            ?: currentUser?.email
+            ?: ""
+
+    val classesThisMonth: Int
+        get() = _userProfile.value?.classesThisMonth ?: 0
 
     // ── Eventos de error para la UI ──
     private val _errorEvents = MutableSharedFlow<String>()
@@ -80,10 +102,14 @@ class DashboardViewModel : ViewModel() {
     init {
         loadDummyData()
         startObservingReservations()
+        startObservingUserProfile()
     }
 
     /**
-     * Carga datos de clases. Usando ZonedDateTime para fechas dinámicas.
+     * Carga el catálogo base de clases y la membresía del usuario.
+     * Aunque las reservas se sincronizan en tiempo real desde Firestore, el catálogo
+     * se genera localmente usando ZonedDateTime formateado a ISO-8601 UTC estricto
+     * para asegurar fechas relativas vigentes (mañana, pasado mañana, etc.).
      */
     private fun loadDummyData() {
         val now = java.time.ZonedDateTime.now()
@@ -152,8 +178,40 @@ class DashboardViewModel : ViewModel() {
     }
 
     /**
-     * Aplica los IDs de las clases reservadas al listado local de GymClasses.
-     * Reutilizado por la escucha reactiva y la recarga manual.
+     * Inicia la escucha reactiva en tiempo real del perfil del usuario en Firestore (`users/{uid}`).
+     * Sincroniza dinámicamente el nombre, correo, estadísticas y estado de membresía.
+     */
+    private fun startObservingUserProfile() {
+        if (userId.isEmpty()) return
+
+        userObserveJob?.cancel()
+        userObserveJob = viewModelScope.launch {
+            userRepository.observeUserProfile(userId)
+                .catch { /* Si Firestore falla o está offline, mantener fallback local */ }
+                .collectLatest { profile ->
+                    if (profile != null) {
+                        _userProfile.value = profile
+
+                        // Sincronizar membresía real desde Firestore
+                        val plan = if (profile.membershipType.startsWith("Plan", ignoreCase = true)) {
+                            profile.membershipType
+                        } else {
+                            "Plan ${profile.membershipType}"
+                        }
+                        _membership.value = Membership(
+                            planName = plan,
+                            isActive = profile.membershipStatus.equals("Activo", ignoreCase = true),
+                            expirationDate = profile.membershipExpiry
+                        )
+                    }
+                }
+        }
+    }
+
+    /**
+     * Cruza las reservas activas (obtenidas de Firestore) con el catálogo local de clases
+     * utilizando `classId` como identificador de unión.
+     * Marca `isReserved = true` y decrementa los cupos disponibles de forma no acumulativa.
      */
     private fun applyReservations(reservedClassIds: Set<Int>) {
         // Partimos de los datos base (sin reservas) para evitar

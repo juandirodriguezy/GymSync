@@ -45,17 +45,37 @@ class ProfileFragment : Fragment() {
     }
 
     private fun setupUserInfo() {
+        // Inicializar con fallback inmediato de Auth
         binding.tvProfileName.text = viewModel.userFullName
         binding.tvProfileEmail.text = viewModel.userEmail
+
+        // Observar perfil de Firestore para sincronización reactiva
+        viewModel.userProfile.observe(viewLifecycleOwner) { profile ->
+            if (profile != null) {
+                if (profile.displayName.isNotEmpty()) {
+                    binding.tvProfileName.text = profile.displayName
+                }
+                if (profile.email.isNotEmpty()) {
+                    binding.tvProfileEmail.text = profile.email
+                }
+            }
+        }
     }
 
     /**
-     * Configura las estadísticas.
-     * "Clases este mes" es estático (dummy).
-     * "Reservas activas" es dinámico (se actualiza con las reservas reales).
+     * Configura las estadísticas del perfil.
+     * "Clases este mes" se sincroniza reactivamente desde Firestore via userProfile.
+     * "Reservas activas" se actualiza reactivamente con las reservas activas en Firestore.
      */
     private fun setupStats() {
         binding.tvStatClasses.text = viewModel.classesThisMonth.toString()
+
+        // Sincronizar clases asistidas en el mes desde Firestore
+        viewModel.userProfile.observe(viewLifecycleOwner) { profile ->
+            if (profile != null) {
+                binding.tvStatClasses.text = profile.classesThisMonth.toString()
+            }
+        }
 
         // Reservas activas: reactivo al cambio de reservas
         viewModel.reservedClasses.observe(viewLifecycleOwner) { reserved ->

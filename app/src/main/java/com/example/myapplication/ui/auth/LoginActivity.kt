@@ -219,6 +219,10 @@ class LoginActivity : AppCompatActivity() {
     //  GOOGLE SIGN-IN (Credential Manager API)
     // ═══════════════════════════════════════════
 
+    /**
+     * Inicia el flujo moderno de autenticación con Google mediante Credential Manager API.
+     * Muestra el estado de carga y solicita la credencial vinculada al Web Client ID del proyecto.
+     */
     private fun signInWithGoogle() {
         showLoading(true)
 
@@ -247,6 +251,10 @@ class LoginActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Procesa la respuesta de Credential Manager, extrae el token de Google,
+     * autentica contra Firebase Auth y delega a saveAndNavigate para persistir en Firestore.
+     */
     private fun handleGoogleResult(result: GetCredentialResponse) {
         val credential = result.credential
 
