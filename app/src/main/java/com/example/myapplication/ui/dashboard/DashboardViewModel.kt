@@ -12,6 +12,7 @@ import com.example.myapplication.data.model.UserProfile
 import com.example.myapplication.data.repository.ReservationRepository
 import com.example.myapplication.data.repository.UserRepository
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.userProfileChangeRequest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -549,5 +550,59 @@ class DashboardViewModel : ViewModel() {
     /** Limpia el último evento de clase reservada */
     fun clearLastReservedClass() {
         _lastReservedClass.value = null
+    }
+
+    /**
+     * Actualiza la información personal, biométrica y de contacto del usuario en Firestore.
+     * Si el nombre visible cambió, también sincroniza el perfil en Firebase Auth.
+     *
+     * @param displayName Nombre visible del usuario
+     * @param weight Peso corporal en kilogramos
+     * @param height Estatura en centímetros
+     * @param fitnessGoal Objetivo fitness principal
+     * @param emergencyContact Nombre y teléfono de contacto de emergencia
+     * @param onResult Callback invocado al finalizar con el resultado booleano y mensaje de error opcional
+     */
+    fun updateProfileDetails(
+        displayName: String,
+        weight: Double,
+        height: Double,
+        fitnessGoal: String,
+        emergencyContact: String,
+        onResult: (Boolean, String?) -> Unit
+    ) {
+        if (userId.isEmpty()) {
+            onResult(false, "No hay una sesión de usuario activa")
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val result = userRepository.updateProfileDetails(
+                    uid = userId,
+                    displayName = displayName,
+                    weight = weight,
+                    height = height,
+                    fitnessGoal = fitnessGoal,
+                    emergencyContact = emergencyContact
+                )
+
+                if (result.isSuccess) {
+                    // Si el nombre cambió, sincronizar también en Firebase Auth
+                    if (displayName.isNotEmpty() && displayName != currentUser?.displayName) {
+                        val profileUpdates = userProfileChangeRequest {
+                            this.displayName = displayName
+                        }
+                        currentUser?.updateProfile(profileUpdates)
+                    }
+                    onResult(true, null)
+                } else {
+                    val errorMsg = result.exceptionOrNull()?.message ?: "Error al actualizar perfil"
+                    onResult(false, errorMsg)
+                }
+            } catch (e: Exception) {
+                onResult(false, e.message ?: "Error inesperado al guardar datos")
+            }
+        }
     }
 }

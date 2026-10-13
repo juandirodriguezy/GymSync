@@ -3,9 +3,11 @@ package com.example.myapplication.data.repository
 import com.example.myapplication.data.model.UserProfile
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlin.coroutines.resume
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * Repositorio que gestiona las operaciones de Firestore
@@ -110,5 +112,40 @@ class UserRepository {
                 }
             }
             .addOnFailureListener(onFailure)
+    }
+
+    /**
+     * Actualiza la información personal, biométrica y de contacto del perfil en Firestore.
+     *
+     * @param uid Identificador único del usuario autenticado
+     * @param displayName Nombre visible del usuario
+     * @param weight Peso corporal en kilogramos
+     * @param height Estatura en centímetros
+     * @param fitnessGoal Objetivo fitness principal
+     * @param emergencyContact Nombre y teléfono de contacto de emergencia
+     * @return Result con éxito o excepción si Firestore rechaza la operación
+     */
+    suspend fun updateProfileDetails(
+        uid: String,
+        displayName: String,
+        weight: Double,
+        height: Double,
+        fitnessGoal: String,
+        emergencyContact: String
+    ): Result<Unit> = suspendCancellableCoroutine { cont ->
+        val updates = mapOf(
+            "displayName" to displayName,
+            "weight" to weight,
+            "height" to height,
+            "fitnessGoal" to fitnessGoal,
+            "emergencyContact" to emergencyContact
+        )
+        usersCollection.document(uid).update(updates)
+            .addOnSuccessListener {
+                if (cont.isActive) cont.resume(Result.success(Unit))
+            }
+            .addOnFailureListener { e ->
+                if (cont.isActive) cont.resume(Result.failure(e))
+            }
     }
 }

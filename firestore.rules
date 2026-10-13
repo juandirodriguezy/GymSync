@@ -88,11 +88,15 @@ service cloud.firestore {
     // Validadores de dominio: users
     // =============================================================
 
-    // Campos editables por el cliente en cada login
+    // Validación de campos editables por el cliente (login y perfil fitness)
     function isValidUserEditableFields(data) {
       return isStringInRange(data.displayName, 0, 100) &&
              emailMatchesToken(data.email) &&
-             isStringInRange(data.photoUrl, 0, 2048);
+             isStringInRange(data.photoUrl, 0, 2048) &&
+             data.weight is number && data.weight >= 0 && data.weight <= 1000 &&
+             data.height is number && data.height >= 0 && data.height <= 1000 &&
+             isStringInRange(data.fitnessGoal, 0, 100) &&
+             isStringInRange(data.emergencyContact, 0, 100);
     }
 
     // Documento completo de usuario nuevo (exactamente 14 campos)
@@ -113,19 +117,20 @@ service cloud.firestore {
              // Contadores iniciales en cero: evita inflar estadísticas
              data.classesThisMonth is int && data.classesThisMonth == 0 &&
              data.totalClassesAttended is int && data.totalClassesAttended == 0 &&
-             data.weight is number && data.weight >= 0 && data.weight <= 1000 &&
-             data.height is number && data.height >= 0 && data.height <= 1000 &&
-             isStringInRange(data.fitnessGoal, 0, 100) &&
-             isStringInRange(data.emergencyContact, 0, 100) &&
              // joinDate en milisegundos; se tolera 1 día de desfase del reloj del dispositivo
              data.joinDate is int && data.joinDate > 0 &&
              data.joinDate <= request.time.toMillis() + 86400000;
     }
 
-    // Actualización: solo displayName, email y photoUrl.
+    // Actualización de perfil por el cliente:
+    // Permite actualizar displayName, email, photoUrl, weight, height, fitnessGoal, emergencyContact.
     // affectedKeys puede estar vacío (login con los mismos valores) y se permite.
+    // Los campos administrativos (membresía, contadores, joinDate, uid) permanecen inmutables.
     function isValidUserUpdate() {
-      return changedKeys().hasOnly(['displayName', 'email', 'photoUrl']) &&
+      return changedKeys().hasOnly([
+               'displayName', 'email', 'photoUrl',
+               'weight', 'height', 'fitnessGoal', 'emergencyContact'
+             ]) &&
              isValidUserEditableFields(request.resource.data);
     }
 

@@ -127,4 +127,31 @@
     <string name="calendar_btn_yes">Sí, agregar</string>
     <string name="calendar_btn_no">No, gracias</string>
     <string name="calendar_no_app">No se encontró una app de calendario</string>
+
+    <!-- Fitness Profile -->
+    <string name="section_fitness_profile">Mi Perfil Fitness</string>
+    <string name="btn_edit_profile">Editar Perfil</string>
+    <string name="label_weight">Peso</string>
+    <string name="label_height">Estatura</string>
+    <string name="label_bmi">IMC</string>
+    <string name="label_fitness_goal">Objetivo</string>
+    <string name="label_emergency_contact">Contacto de Emergencia</string>
+    <string name="unregistered">Sin registrar</string>
+    <string name="not_specified">No especificado</string>
+    <string name="edit_profile_title">Editar Perfil</string>
+    <string name="edit_profile_subtitle">Mantén tus datos actualizados para tu seguimiento</string>
+    <string name="hint_weight">Peso (kg)</string>
+    <string name="hint_height">Estatura (cm)</string>
+    <string name="hint_fitness_goal">Objetivo Fitness</string>
+    <string name="hint_emergency_contact">Contacto de Emergencia (Nombre y Teléfono)</string>
+    <string name="btn_save_changes">Guardar Cambios</string>
+    <string name="profile_updated_success">¡Perfil actualizado exitosamente!</string>
+    <string name="error_saving_profile">Error al guardar los datos del perfil</string>
+    <string name="error_invalid_weight">Ingresa un peso válido (ej. 70.5)</string>
+    <string name="error_invalid_height">Ingresa una estatura válida en cm (ej. 175)</string>
+    <string name="bmi_underweight">Bajo peso</string>
+    <string name="bmi_normal">Normal</string>
+    <string name="bmi_overweight">Sobrepeso</string>
+    <string name="bmi_obesity">Obesidad</string>
+    <string name="bmi_format">IMC (%1$s)</string>
 </resources>

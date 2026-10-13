@@ -15,9 +15,11 @@ import com.example.myapplication.ui.dashboard.DashboardViewModel
 import com.google.android.material.snackbar.Snackbar
 import com.google.firebase.auth.FirebaseAuth
 
+import java.util.Locale
+
 /**
  * Fragment de Perfil de Usuario.
- * Muestra avatar, nombre, email, estadísticas (dinámicas), membresía y logout.
+ * Muestra avatar, nombre, email, estadísticas (dinámicas), perfil fitness, membresía y logout.
  * Comparte el ViewModel con las demás pantallas.
  */
 class ProfileFragment : Fragment() {
@@ -39,6 +41,8 @@ class ProfileFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         setupUserInfo()
+        setupFitnessProfile()
+        setupEditProfileButton()
         setupStats()
         setupMembership()
         setupLogout()
@@ -59,6 +63,74 @@ class ProfileFragment : Fragment() {
                     binding.tvProfileEmail.text = profile.email
                 }
             }
+        }
+    }
+
+    /**
+     * Configura y actualiza reactivamente la sección de métricas biométricas,
+     * objetivo fitness y contacto de emergencia.
+     */
+    private fun setupFitnessProfile() {
+        viewModel.userProfile.observe(viewLifecycleOwner) { profile ->
+            if (profile != null) {
+                // Objetivo
+                binding.tvFitnessGoal.text = if (profile.fitnessGoal.isNotBlank()) {
+                    profile.fitnessGoal
+                } else {
+                    getString(R.string.not_specified)
+                }
+
+                // Peso
+                binding.tvWeight.text = if (profile.weight > 0.0) {
+                    "${profile.weight} kg"
+                } else {
+                    getString(R.string.unregistered)
+                }
+
+                // Altura
+                binding.tvHeight.text = if (profile.height > 0.0) {
+                    "${profile.height.toInt()} cm"
+                } else {
+                    getString(R.string.unregistered)
+                }
+
+                // Cálculo y visualización de IMC
+                if (profile.weight > 0.0 && profile.height > 0.0) {
+                    val heightInMeters = profile.height / 100.0
+                    val bmi = profile.weight / (heightInMeters * heightInMeters)
+                    binding.tvBmi.text = String.format(Locale.getDefault(), "%.1f", bmi)
+
+                    val category = when {
+                        bmi < 18.5 -> getString(R.string.bmi_underweight)
+                        bmi < 25.0 -> getString(R.string.bmi_normal)
+                        bmi < 30.0 -> getString(R.string.bmi_overweight)
+                        else -> getString(R.string.bmi_obesity)
+                    }
+                    binding.tvBmiCategory.text = getString(R.string.bmi_format, category)
+                } else {
+                    binding.tvBmi.text = "-"
+                    binding.tvBmiCategory.text = getString(R.string.label_bmi)
+                }
+
+                // Contacto de emergencia
+                binding.tvEmergencyContact.text = if (profile.emergencyContact.isNotBlank()) {
+                    profile.emergencyContact
+                } else {
+                    getString(R.string.not_specified)
+                }
+            }
+        }
+    }
+
+    /**
+     * Configura el botón para abrir el modal deslizable de edición de perfil.
+     */
+    private fun setupEditProfileButton() {
+        binding.btnEditProfile.setOnClickListener {
+            EditProfileBottomSheetFragment().show(
+                childFragmentManager,
+                EditProfileBottomSheetFragment.TAG
+            )
         }
     }
 
