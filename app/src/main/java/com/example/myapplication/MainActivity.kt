@@ -1,12 +1,21 @@
 package com.example.myapplication
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.myapplication.databinding.ActivityMainBinding
 import com.example.myapplication.ui.dashboard.DashboardFragment
 import com.example.myapplication.ui.dashboard.DashboardViewModel
@@ -14,11 +23,13 @@ import com.example.myapplication.ui.profile.ProfileFragment
 import com.example.myapplication.ui.reservations.ReservationsFragment
 import com.example.myapplication.ui.schedule.ScheduleFragment
 import com.example.myapplication.ui.assistant.AssistantBottomSheetFragment
+import com.example.myapplication.utils.NotificationHelper
+import kotlinx.coroutines.launch
 
 /**
  * Activity contenedora principal de GymSync.
  * Gestiona el BottomNavigationView, el Toolbar, el FAB del asistente IA,
- * y el intercambio de Fragments según la pestaña seleccionada.
+ * las notificaciones locales del sistema y el intercambio de Fragments.
  *
  * El DashboardViewModel se crea aquí (scoped a esta Activity)
  * y se comparte con todos los Fragments vía activityViewModels().
@@ -27,6 +38,17 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val viewModel: DashboardViewModel by viewModels()
+
+    // Launcher para solicitar permiso POST_NOTIFICATIONS en Android 13+ (API 33+)
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            android.util.Log.d("MainActivity", "Permiso de notificaciones concedido")
+        } else {
+            android.util.Log.w("MainActivity", "Permiso de notificaciones denegado")
+        }
+    }
 
     // Fragments
     private val dashboardFragment = DashboardFragment()
@@ -45,8 +67,16 @@ class MainActivity : AppCompatActivity() {
         setupBottomNavigation()
         setupFab()
 
-        // Cargar el fragment inicial solo si es una creación nueva
-        if (savedInstanceState == null) {
+        // Inicializar notificaciones locales y solicitar permisos en Android 13+
+        NotificationHelper.createNotificationChannel(this)
+        checkNotificationPermission()
+        observeNotificationEvents()
+
+        // Si la app se abrió desde una notificación, ir a Mis Reservas; de lo contrario, cargar el fragment inicial
+        val navTarget = intent.getStringExtra("EXTRA_NAV_TARGET")
+        if (navTarget == "reservations") {
+            binding.bottomNav.selectedItemId = R.id.nav_reservations
+        } else if (savedInstanceState == null) {
             loadFragment(dashboardFragment)
         }
     }
@@ -181,4 +211,66 @@ class MainActivity : AppCompatActivity() {
             .commit()
     }
 
+    /**
+     * Solicita el permiso POST_NOTIFICATIONS en tiempo de ejecución en Android 13+ (API 33+)
+     * si el usuario aún no lo ha concedido.
+     */
+    private fun checkNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    /**
+     * Escucha los eventos reactivos de notificación emitidos por el ViewModel
+     * y delega su construcción y visualización en [NotificationHelper].
+     */
+    private fun observeNotificationEvents() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.notificationEvents.collect { event ->
+                    when (event) {
+                        is DashboardViewModel.NotificationEvent.Confirmed -> {
+                            NotificationHelper.showReservationConfirmed(
+                                context = this@MainActivity,
+                                classId = event.classId,
+                                className = event.className,
+                                instructor = event.instructor,
+                                formattedTime = event.formattedTime
+                            )
+                        }
+                        is DashboardViewModel.NotificationEvent.Cancelled -> {
+                            NotificationHelper.showReservationCancelled(
+                                context = this@MainActivity,
+                                classId = event.classId,
+                                className = event.className
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Detecta si el Intent recibido proviene de una notificación y navega a la sección adecuada.
+     */
+    private fun handleNotificationIntent(intent: Intent?) {
+        val target = intent?.getStringExtra("EXTRA_NAV_TARGET")
+        if (target == "reservations") {
+            binding.bottomNav.selectedItemId = R.id.nav_reservations
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
 }

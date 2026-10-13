@@ -63,6 +63,33 @@ class DashboardViewModel : ViewModel() {
     val classesThisMonth: Int
         get() = _userProfile.value?.classesThisMonth ?: 0
 
+    // ── Eventos para notificaciones locales ──
+    /**
+     * Eventos para emitir notificaciones locales en el dispositivo móvil.
+     */
+    sealed class NotificationEvent {
+        /** Notificación de confirmación tras recibir una nueva reserva activa de Firestore */
+        data class Confirmed(
+            val classId: Int,
+            val className: String,
+            val instructor: String,
+            val formattedTime: String
+        ) : NotificationEvent()
+
+        /** Notificación informativa tras cancelar una reserva */
+        data class Cancelled(
+            val classId: Int,
+            val className: String
+        ) : NotificationEvent()
+    }
+
+    private val _notificationEvents = MutableSharedFlow<NotificationEvent>()
+    val notificationEvents = _notificationEvents.asSharedFlow()
+
+    // Control para evitar alertar reservas preexistentes en la primera lectura de Firestore
+    private var isInitialReservationLoad = true
+    private val knownReservationIds = mutableSetOf<Int>()
+
     // ── Eventos de error para la UI ──
     private val _errorEvents = MutableSharedFlow<String>()
     val errorEvents = _errorEvents.asSharedFlow()
@@ -172,7 +199,37 @@ class DashboardViewModel : ViewModel() {
             reservationRepository.observeActiveReservations(userId)
                 .catch { /* Si Firestore falla, mantener datos locales */ }
                 .collectLatest { reservations ->
-                    applyReservations(reservations.map { it.classId }.toSet())
+                    val currentIds = reservations.map { it.classId }.toSet()
+
+                    if (isInitialReservationLoad) {
+                        // En la primera carga, registrar las reservas existentes silenciosamente
+                        knownReservationIds.addAll(currentIds)
+                        isInitialReservationLoad = false
+                    } else {
+                        // Detectar reservas añadidas recientemente (creadas por el servidor / Webhook)
+                        for (reservation in reservations) {
+                            if (reservation.classId !in knownReservationIds) {
+                                knownReservationIds.add(reservation.classId)
+                                val formattedTime = if (reservation.startTime.isNotEmpty()) {
+                                    com.example.myapplication.utils.DateFormatter.formatToDayTime(reservation.startTime)
+                                } else {
+                                    ""
+                                }
+                                _notificationEvents.emit(
+                                    NotificationEvent.Confirmed(
+                                        classId = reservation.classId,
+                                        className = reservation.className,
+                                        instructor = reservation.instructor,
+                                        formattedTime = formattedTime
+                                    )
+                                )
+                            }
+                        }
+                        // Sincronizar identificadores activos si alguna reserva fue cancelada externamente
+                        knownReservationIds.retainAll(currentIds)
+                    }
+
+                    applyReservations(currentIds)
                 }
         }
     }
@@ -379,6 +436,10 @@ class DashboardViewModel : ViewModel() {
                         try {
                             reservationRepository.cancelReservationByClassId(userId, classId)
                             android.util.Log.d("Firestore", "Cancelación guardada exitosamente en Firestore")
+                            knownReservationIds.remove(classId)
+                            _notificationEvents.emit(
+                                NotificationEvent.Cancelled(classId, gymClass.name)
+                            )
                         } catch (e: Exception) { 
                             android.util.Log.e("Firestore", "Error al cancelar reserva en Firestore: ${e.message}", e)
                             
@@ -432,6 +493,10 @@ class DashboardViewModel : ViewModel() {
             try {
                 reservationRepository.cancelReservationByClassName(userId, className)
                 android.util.Log.d("Firestore", "Cancelación (voz) guardada exitosamente en Firestore")
+                knownReservationIds.remove(gymClass.id)
+                _notificationEvents.emit(
+                    NotificationEvent.Cancelled(gymClass.id, gymClass.name)
+                )
             } catch (e: Exception) { 
                 android.util.Log.e("Firestore", "Error (voz) al cancelar reserva en Firestore: ${e.message}", e)
                 
