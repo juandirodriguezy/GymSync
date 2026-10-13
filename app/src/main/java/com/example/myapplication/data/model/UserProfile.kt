@@ -1,5 +1,7 @@
 package com.example.myapplication.data.model
 
+import com.google.firebase.firestore.DocumentSnapshot
+
 /**
  * Modelo de perfil de usuario almacenado en Firestore.
  *
@@ -44,4 +46,31 @@ data class UserProfile(
         "emergencyContact" to emergencyContact,
         "joinDate" to joinDate
     )
+
+    companion object {
+        /**
+         * Crea una instancia de [UserProfile] a partir de un [DocumentSnapshot] de Firestore.
+         * Realiza conversiones seguras de tipos numéricos (Long a Int, Double) para prevenir
+         * excepciones de casteo y provee valores por defecto ante campos ausentes.
+         */
+        fun fromDocument(doc: DocumentSnapshot): UserProfile? {
+            if (!doc.exists()) return null
+            return UserProfile(
+                uid = doc.getString("uid") ?: doc.id,
+                displayName = doc.getString("displayName") ?: "",
+                email = doc.getString("email") ?: "",
+                photoUrl = doc.getString("photoUrl") ?: "",
+                membershipType = doc.getString("membershipType") ?: "Básico",
+                membershipStatus = doc.getString("membershipStatus") ?: "Activo",
+                membershipExpiry = doc.getString("membershipExpiry") ?: "15 de Diciembre, 2026",
+                classesThisMonth = doc.getLong("classesThisMonth")?.toInt() ?: 0,
+                totalClassesAttended = doc.getLong("totalClassesAttended")?.toInt() ?: 0,
+                weight = doc.getDouble("weight") ?: 0.0,
+                height = doc.getDouble("height") ?: 0.0,
+                fitnessGoal = doc.getString("fitnessGoal") ?: "",
+                emergencyContact = doc.getString("emergencyContact") ?: "",
+                joinDate = doc.getLong("joinDate") ?: System.currentTimeMillis()
+            )
+        }
+    }
 }

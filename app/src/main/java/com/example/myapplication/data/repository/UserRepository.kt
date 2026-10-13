@@ -3,6 +3,9 @@ package com.example.myapplication.data.repository
 import com.example.myapplication.data.model.UserProfile
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 
 /**
  * Repositorio que gestiona las operaciones de Firestore
@@ -15,6 +18,26 @@ class UserRepository {
 
     private val db = FirebaseFirestore.getInstance()
     private val usersCollection = db.collection("users")
+
+    /**
+     * Escucha en tiempo real los cambios del perfil del usuario en Firestore.
+     * Emite un nuevo [UserProfile] cada vez que el documento es modificado.
+     *
+     * @param uid ID del usuario en Firebase Auth
+     * @return Flow con el perfil actualizado o null si el documento no existe
+     */
+    fun observeUserProfile(uid: String): Flow<UserProfile?> = callbackFlow {
+        val listenerRegistration = usersCollection.document(uid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                val profile = snapshot?.let { UserProfile.fromDocument(it) }
+                trySend(profile)
+            }
+        awaitClose { listenerRegistration.remove() }
+    }
 
     /**
      * Crea o actualiza el perfil del usuario en Firestore.
@@ -66,7 +89,7 @@ class UserRepository {
     }
 
     /**
-     * Obtiene el perfil del usuario desde Firestore.
+     * Obtiene el perfil del usuario desde Firestore (lectura única).
      *
      * @param uid ID del usuario en Firebase Auth
      * @param onSuccess Callback con el UserProfile
@@ -79,7 +102,7 @@ class UserRepository {
     ) {
         usersCollection.document(uid).get()
             .addOnSuccessListener { document ->
-                val profile = document.toObject(UserProfile::class.java)
+                val profile = UserProfile.fromDocument(document)
                 if (profile != null) {
                     onSuccess(profile)
                 } else {

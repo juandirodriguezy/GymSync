@@ -91,10 +91,18 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Configura el toolbar con el saludo personalizado.
+     * Observa el perfil del usuario para actualizar el saludo reactivamente
+     * cuando Firestore sincronice los datos.
      */
     private fun setupToolbar() {
         binding.toolbar.title = getString(R.string.app_name)
         binding.toolbar.subtitle = getString(R.string.greeting, viewModel.userName)
+
+        viewModel.userProfile.observe(this) {
+            if (binding.bottomNav.selectedItemId == R.id.nav_dashboard) {
+                binding.toolbar.subtitle = getString(R.string.greeting, viewModel.userName)
+            }
+        }
     }
 
     /**
