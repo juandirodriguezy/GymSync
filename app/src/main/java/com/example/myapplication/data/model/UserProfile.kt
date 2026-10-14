@@ -15,6 +15,7 @@ data class UserProfile(
     val displayName: String = "",
     val email: String = "",
     val photoUrl: String = "",
+    val role: String = ROLE_CLIENT,            // client, admin (solo editable desde la consola de Firebase)
     val membershipType: String = "Básico",     // Básico, Plus, Premium
     val membershipStatus: String = "Activo",   // Activo, Inactivo
     val membershipExpiry: String = "15 de Diciembre, 2026",
@@ -26,6 +27,10 @@ data class UserProfile(
     val emergencyContact: String = "",
     val joinDate: Long = System.currentTimeMillis()
 ) {
+    /** Indica si el usuario tiene permisos de administración del gimnasio. */
+    val isAdmin: Boolean
+        get() = role.equals(ROLE_ADMIN, ignoreCase = true)
+
     /**
      * Convierte a un Map para guardar en Firestore.
      * Firestore necesita Map<String, Any> para escritura.
@@ -35,6 +40,7 @@ data class UserProfile(
         "displayName" to displayName,
         "email" to email,
         "photoUrl" to photoUrl,
+        "role" to role,
         "membershipType" to membershipType,
         "membershipStatus" to membershipStatus,
         "membershipExpiry" to membershipExpiry,
@@ -48,10 +54,17 @@ data class UserProfile(
     )
 
     companion object {
+        /** Rol por defecto de todo usuario nuevo. */
+        const val ROLE_CLIENT = "client"
+
+        /** Rol con permisos para gestionar clases y asistencias. */
+        const val ROLE_ADMIN = "admin"
+
         /**
          * Crea una instancia de [UserProfile] a partir de un [DocumentSnapshot] de Firestore.
          * Realiza conversiones seguras de tipos numéricos (Long a Int, Double) para prevenir
          * excepciones de casteo y provee valores por defecto ante campos ausentes.
+         * Los perfiles antiguos sin campo `role` se tratan como [ROLE_CLIENT].
          */
         fun fromDocument(doc: DocumentSnapshot): UserProfile? {
             if (!doc.exists()) return null
@@ -60,6 +73,7 @@ data class UserProfile(
                 displayName = doc.getString("displayName") ?: "",
                 email = doc.getString("email") ?: "",
                 photoUrl = doc.getString("photoUrl") ?: "",
+                role = doc.getString("role") ?: ROLE_CLIENT,
                 membershipType = doc.getString("membershipType") ?: "Básico",
                 membershipStatus = doc.getString("membershipStatus") ?: "Activo",
                 membershipExpiry = doc.getString("membershipExpiry") ?: "15 de Diciembre, 2026",

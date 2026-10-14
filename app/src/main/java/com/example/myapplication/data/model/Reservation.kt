@@ -32,6 +32,13 @@ data class Reservation(
     companion object {
         const val STATUS_ACTIVE = "active"
         const val STATUS_CANCELLED = "cancelled"
+
+        /** El administrador confirmó que el socio asistió a la clase. */
+        const val STATUS_ATTENDED = "attended"
+
+        /** Valor de `cancelledBy` cuando la reserva se cancela porque se eliminó la clase. */
+        const val CANCELLED_BY_ADMIN = "admin"
+
         const val COLLECTION = "reservations"
 
         /**

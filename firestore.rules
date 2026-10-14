@@ -10,13 +10,18 @@ rules_version = '2';
 // reglas. Estas reglas solo aplican a la app Android (SDK cliente con
 // Firebase Auth). Todo lo que no esté listado aquí queda DENEGADO.
 //
+// ROL ADMIN: un usuario es administrador si su documento users/{uid}
+// tiene role == 'admin'. Ese valor SOLO lo asigna el dueño del gimnasio
+// manualmente desde la Consola de Firebase (que no pasa por reglas).
+// Ningún cliente puede escribir ni modificar el campo `role`.
+//
 // ===============================================================
 // Modelo de datos asumido
 // ===============================================================
 //
 // Colección: users
 // ID del documento: uid de Firebase Auth
-// Campos (exactamente 14 al crear):
+// Campos (14 obligatorios + 1 opcional al crear):
 //   - uid: string (== ID del documento, inmutable)
 //   - displayName: string (0..100) - editable
 //   - email: string (<=254, == email del token de Auth) - editable
@@ -24,26 +29,45 @@ rules_version = '2';
 //   - membershipType: string (== 'Básico' al crear, inmutable para el cliente)
 //   - membershipStatus: string (== 'Activo' al crear, inmutable para el cliente)
 //   - membershipExpiry: string (<=50, ej. '15 de Diciembre, 2026')
-//   - classesThisMonth: int (== 0 al crear, inmutable para el cliente)
-//   - totalClassesAttended: int (== 0 al crear, inmutable para el cliente)
+//   - classesThisMonth: int (== 0 al crear; solo el admin lo incrementa en +1)
+//   - totalClassesAttended: int (== 0 al crear; solo el admin lo incrementa en +1)
 //   - weight: number (0..1000)
 //   - height: number (0..1000)
 //   - fitnessGoal: string (<=100)
 //   - emergencyContact: string (<=100)
 //   - joinDate: int (epoch en milisegundos)
+//   - role: string (OPCIONAL al crear; si viene debe ser 'client'.
+//           'admin' solo se asigna desde la Consola. Inmutable para el cliente)
+// Lectura: el dueño, o un admin (necesita nombre/email para la lista de asistencia).
+//
+// Colección: classes (catálogo de clases del gimnasio)
+// ID del documento: string del id entero (ej. '6'), == string(id)
+// Campos (exactamente 6):
+//   - id: int (>= 1, inmutable; los ids nunca se reutilizan)
+//   - name: string (1..50)
+//   - instructor: string (1..50)
+//   - startTime: string (1..40, ISO-8601, ej. '2026-10-15T12:00:00Z')
+//   - availableSlots: int (0..500)
+//   - active: bool ("eliminar" en la app = borrado lógico, active -> false)
+// Lectura: cualquier usuario autenticado. Escritura: solo admin.
 //
 // Colección: reservations
 // ID del documento:
 //   - Nuevas (cliente): '{userId}_{classId}' (determinista, evita duplicados)
-//   - Antiguas / Make.com: ID aleatorio (solo lectura y cancelación)
-// Campos (exactamente 7 en escrituras del cliente):
+//   - Antiguas / Make.com: ID aleatorio (solo lectura, cancelación y
+//     gestión de asistencia por el admin)
+// Campos (exactamente 7 en escrituras de creación/reactivación del cliente):
 //   - userId: string (== request.auth.uid, inmutable)
 //   - classId: int (1..5, inmutable)
 //   - className: string (1..50)
 //   - instructor: string (<=50)
 //   - schedule: string (<=50)
 //   - reservedAt: timestamp (FieldValue.serverTimestamp() => == request.time)
-//   - status: 'active' | 'cancelled'
+//   - status: 'active' | 'cancelled' | 'attended'
+// Campos añadidos solo por el admin:
+//   - attendedAt: timestamp (== request.time, al marcar asistencia)
+//   - cancelledBy: string (== 'admin', al cancelar porque se eliminó la clase)
+// Lectura: el dueño de la reserva, o un admin.
 //
 // ===============================================================
 
@@ -62,6 +86,15 @@ service cloud.firestore {
     // ¿El usuario autenticado es el dueño indicado?
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // ¿El usuario autenticado es administrador?
+    // La fuente de autoridad es users/{uid}.role, campo que ningún cliente
+    // puede escribir (solo se asigna desde la Consola de Firebase).
+    function isAdmin() {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'client') == 'admin';
     }
 
     // Valida un string con longitud mínima y máxima
@@ -99,17 +132,21 @@ service cloud.firestore {
              isStringInRange(data.emergencyContact, 0, 100);
     }
 
-    // Documento completo de usuario nuevo (exactamente 14 campos)
+    // Documento completo de usuario nuevo (14 campos obligatorios + 'role' opcional)
     function isValidNewUser(data, userId) {
-      let fields = ['uid', 'displayName', 'email', 'photoUrl',
-                    'membershipType', 'membershipStatus', 'membershipExpiry',
-                    'classesThisMonth', 'totalClassesAttended',
-                    'weight', 'height', 'fitnessGoal', 'emergencyContact',
-                    'joinDate'];
-      return data.keys().hasAll(fields) &&
-             data.keys().hasOnly(fields) &&
+      let requiredFields = ['uid', 'displayName', 'email', 'photoUrl',
+                            'membershipType', 'membershipStatus', 'membershipExpiry',
+                            'classesThisMonth', 'totalClassesAttended',
+                            'weight', 'height', 'fitnessGoal', 'emergencyContact',
+                            'joinDate'];
+      let allowedFields = requiredFields.concat(['role']);
+      return data.keys().hasAll(requiredFields) &&
+             data.keys().hasOnly(allowedFields) &&
              data.uid is string && data.uid == userId &&
              isValidUserEditableFields(data) &&
+             // Rol: opcional por compatibilidad, pero si viene SOLO puede ser 'client'.
+             // CRÍTICO: evita que alguien se registre como 'admin'.
+             (!('role' in data) || data.role == 'client') &&
              // Valores de membresía fijos: evita auto-asignarse un plan superior
              data.membershipType == 'Básico' &&
              data.membershipStatus == 'Activo' &&
@@ -125,13 +162,47 @@ service cloud.firestore {
     // Actualización de perfil por el cliente:
     // Permite actualizar displayName, email, photoUrl, weight, height, fitnessGoal, emergencyContact.
     // affectedKeys puede estar vacío (login con los mismos valores) y se permite.
-    // Los campos administrativos (membresía, contadores, joinDate, uid) permanecen inmutables.
+    // Los campos administrativos (membresía, contadores, joinDate, uid, role) permanecen inmutables.
     function isValidUserUpdate() {
       return changedKeys().hasOnly([
                'displayName', 'email', 'photoUrl',
                'weight', 'height', 'fitnessGoal', 'emergencyContact'
              ]) &&
              isValidUserEditableFields(request.resource.data);
+    }
+
+    // Actualización de contadores de asistencia por el admin:
+    // SOLO cambian classesThisMonth y totalClassesAttended, y ambos en
+    // exactamente +1 (FieldValue.increment(1) dentro de un batch).
+    // Ningún otro campo (incluido 'role') puede modificarse por esta vía.
+    function isValidAdminAttendanceUserUpdate() {
+      return changedKeys().hasOnly(['classesThisMonth', 'totalClassesAttended']) &&
+             request.resource.data.classesThisMonth is int &&
+             request.resource.data.totalClassesAttended is int &&
+             request.resource.data.classesThisMonth == resource.data.classesThisMonth + 1 &&
+             request.resource.data.totalClassesAttended == resource.data.totalClassesAttended + 1;
+    }
+
+    // =============================================================
+    // Validadores de dominio: classes
+    // =============================================================
+
+    // Documento completo de clase (exactamente 6 campos), usado en create y update.
+    // El ID del documento debe ser el id entero convertido a string.
+    function isValidClass(data, classId) {
+      let fields = ['id', 'name', 'instructor', 'startTime', 'availableSlots', 'active'];
+      return data.keys().hasAll(fields) &&
+             data.keys().hasOnly(fields) &&
+             data.id is int && data.id >= 1 &&
+             classId == string(data.id) &&
+             isStringInRange(data.name, 1, 50) &&
+             isStringInRange(data.instructor, 1, 50) &&
+             // ISO-8601: se valida solo el formato del prefijo 'YYYY-MM-DDTHH:MM'
+             isStringInRange(data.startTime, 1, 40) &&
+             data.startTime.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}.*$') &&
+             data.availableSlots is int &&
+             data.availableSlots >= 0 && data.availableSlots <= 500 &&
+             data.active is bool;
     }
 
     // =============================================================
@@ -147,7 +218,7 @@ service cloud.firestore {
              data.keys().hasOnly(fields) &&
              // Propiedad: solo puede reservar para sí mismo
              data.userId is string && data.userId == request.auth.uid &&
-             data.classId is int && data.classId >= 1 && data.classId <= 5 &&
+             data.classId is int && data.classId >= 1 && data.classId <= 10000 &&
              // ID determinista '{userId}_{classId}': hace imposible un segundo
              // documento para la misma clase desde el cliente
              reservationId == data.userId + '_' + string(data.classId) &&
@@ -181,22 +252,70 @@ service cloud.firestore {
              request.resource.data.classId == resource.data.classId;
     }
 
+    // Rama C: el admin marca asistencia (active -> attended).
+    // Solo cambian 'status' y 'attendedAt' (FieldValue.serverTimestamp()).
+    // Funciona con documentos antiguos / de Make.com (ID aleatorio,
+    // campos extra o sin reservedAt) porque no exige el esquema completo.
+    function isValidAdminAttendance() {
+      return isAdmin() &&
+             resource.data.status == 'active' &&
+             request.resource.data.status == 'attended' &&
+             changedKeys().hasOnly(['status', 'attendedAt']) &&
+             request.resource.data.attendedAt is timestamp &&
+             request.resource.data.attendedAt == request.time;
+    }
+
+    // Rama D: el admin cancela una reserva activa porque la clase se eliminó.
+    // Solo cambian 'status' y 'cancelledBy' (== 'admin').
+    // También compatible con documentos antiguos / de Make.com.
+    function isValidAdminCancel() {
+      return isAdmin() &&
+             resource.data.status == 'active' &&
+             request.resource.data.status == 'cancelled' &&
+             changedKeys().hasOnly(['status', 'cancelledBy']) &&
+             request.resource.data.cancelledBy == 'admin';
+    }
+
     // =============================================================
     // Colección: users
     // =============================================================
     match /users/{userId} {
-      // Solo el dueño lee su perfil (contiene PII: email)
-      allow get: if isOwner(userId);
+      // El dueño lee su perfil (contiene PII: email). El admin también
+      // puede leerlo para mostrar nombre/email en la lista de asistencia.
+      allow get: if isOwner(userId) || isAdmin();
       // No se necesita listar usuarios desde el cliente
       allow list: if false;
 
       allow create: if isOwner(userId) &&
                        isValidNewUser(request.resource.data, userId);
 
-      allow update: if isOwner(userId) &&
-                       isValidUserUpdate();
+      // Dueño: solo campos de perfil ('role' nunca está permitido).
+      // Admin: solo +1 en los contadores de asistencia.
+      allow update: if (isOwner(userId) && isValidUserUpdate()) ||
+                       (isAdmin() && isValidAdminAttendanceUserUpdate());
 
       // El cliente nunca elimina perfiles
+      allow delete: if false;
+    }
+
+    // =============================================================
+    // Colección: classes
+    // =============================================================
+    match /classes/{classId} {
+      // Catálogo visible para cualquier usuario autenticado (sin PII)
+      allow read: if isAuthenticated();
+
+      // Solo el admin crea clases, con esquema estricto e ID == string(id)
+      allow create: if isAdmin() &&
+                       isValidClass(request.resource.data, classId);
+
+      // Solo el admin edita (incluye el borrado lógico active -> false).
+      // El id es inmutable.
+      allow update: if isAdmin() &&
+                       isValidClass(request.resource.data, classId) &&
+                       request.resource.data.id == resource.data.id;
+
+      // Nunca se borran físicamente (los ids no se reutilizan)
       allow delete: if false;
     }
 
@@ -204,19 +323,26 @@ service cloud.firestore {
     // Colección: reservations
     // =============================================================
     match /reservations/{reservationId} {
-      // get y list solo de reservas propias. Las consultas del cliente
-      // siempre filtran por userId == auth.uid, por lo que son compatibles.
+      // get y list de reservas propias, o de cualquier reserva si es admin.
+      // Las consultas del cliente filtran por userId == auth.uid; las del
+      // admin filtran por classId (+ status), y isAdmin() no depende del
+      // documento, por lo que ambas son compatibles.
       allow read: if isAuthenticated() &&
-                     resource.data.userId == request.auth.uid;
+                     (resource.data.userId == request.auth.uid || isAdmin());
 
       // Crear: documento nuevo con ID determinista y esquema estricto
       allow create: if isAuthenticated() &&
                        isValidActiveReservation(request.resource.data, reservationId);
 
-      // Actualizar: cancelar (A) o reactivar una cancelada (B).
+      // Actualizar: cancelar (A) o reactivar una cancelada (B) por el cliente;
+      // marcar asistencia (C) o cancelar por clase eliminada (D) por el admin.
       // active -> active queda denegado (no hay duplicados ni re-escrituras).
+      // Una reserva 'attended' no puede reactivarse (B exige 'cancelled').
       allow update: if isAuthenticated() &&
-                       (isValidCancel() || isValidReReserve(reservationId));
+                       (isValidCancel() ||
+                        isValidReReserve(reservationId) ||
+                        isValidAdminAttendance() ||
+                        isValidAdminCancel());
 
       // El cliente nunca elimina reservas
       allow delete: if false;

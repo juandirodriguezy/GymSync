@@ -148,4 +148,18 @@ class UserRepository {
                 if (cont.isActive) cont.resume(Result.failure(e))
             }
     }
+
+    /**
+     * Obtiene el perfil de un usuario por su UID con corrutinas (lectura única).
+     * Utilizado para obtener el nombre y correo de los alumnos inscritos en la lista de asistencia.
+     */
+    suspend fun getUserProfile(uid: String): UserProfile? = suspendCancellableCoroutine { cont ->
+        usersCollection.document(uid).get()
+            .addOnSuccessListener { doc ->
+                if (cont.isActive) cont.resume(UserProfile.fromDocument(doc))
+            }
+            .addOnFailureListener {
+                if (cont.isActive) cont.resume(null)
+            }
+    }
 }

@@ -222,4 +222,119 @@ class ReservationRepository {
                 .addOnFailureListener { cont.resume(null) }
         }
     }
+
+    /**
+     * Escucha en tiempo real todas las reservas asociadas a una clase.
+     * Utilizado por el panel de administración para ver la lista de alumnos y controlar asistencias.
+     *
+     * @param classId Identificador de la clase
+     */
+    fun observeReservationsForClass(classId: Int): Flow<List<Reservation>> = callbackFlow {
+        val listenerRegistration = collection
+            .whereEqualTo("classId", classId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+
+                val list = snapshot?.documents?.mapNotNull { doc ->
+                    try {
+                        Reservation(
+                            id = doc.id,
+                            userId = doc.getString("userId") ?: "",
+                            classId = doc.getLong("classId")?.toInt() ?: doc.getString("classId")?.toIntOrNull() ?: 0,
+                            className = doc.getString("className") ?: "",
+                            instructor = doc.getString("instructor") ?: "",
+                            startTime = doc.getString("startTime") ?: "",
+                            reservedAt = doc.getTimestamp("reservedAt") ?: Timestamp.now(),
+                            status = doc.getString("status") ?: Reservation.STATUS_ACTIVE
+                        )
+                    } catch (_: Exception) {
+                        null
+                    }
+                } ?: emptyList()
+
+                trySend(list)
+            }
+
+        awaitClose { listenerRegistration.remove() }
+    }
+
+    /**
+     * Marca la asistencia de un alumno a una clase dentro de un lote atómico (batch):
+     * 1. Actualiza `reservations/{reservationId}`: status = 'attended', attendedAt = serverTimestamp().
+     * 2. Incrementa en `users/{userId}`: classesThisMonth +1 y totalClassesAttended +1.
+     *
+     * Cumple estrictamente con las reglas de seguridad de Firestore para el rol administrador.
+     */
+    suspend fun markAttendance(reservationId: String, userId: String): Result<Unit> = suspendCancellableCoroutine { cont ->
+        val reservationRef = collection.document(reservationId)
+        val userRef = db.collection("users").document(userId)
+
+        val batch = db.batch()
+        batch.update(
+            reservationRef,
+            mapOf(
+                "status" to Reservation.STATUS_ATTENDED,
+                "attendedAt" to FieldValue.serverTimestamp()
+            )
+        )
+        batch.update(
+            userRef,
+            mapOf(
+                "classesThisMonth" to FieldValue.increment(1),
+                "totalClassesAttended" to FieldValue.increment(1)
+            )
+        )
+
+        batch.commit()
+            .addOnSuccessListener {
+                if (cont.isActive) cont.resume(Result.success(Unit))
+            }
+            .addOnFailureListener { e ->
+                if (cont.isActive) cont.resume(Result.failure(e))
+            }
+    }
+
+    /**
+     * Cancela en cascada todas las reservas activas de una clase eliminada por el administrador.
+     * Marca status = 'cancelled' y cancelledBy = 'admin'.
+     *
+     * @return Result con el número de reservas canceladas.
+     */
+    suspend fun cancelActiveReservationsForClass(classId: Int): Result<Int> = suspendCancellableCoroutine { cont ->
+        collection
+            .whereEqualTo("classId", classId)
+            .whereEqualTo("status", Reservation.STATUS_ACTIVE)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                if (snapshot.isEmpty) {
+                    if (cont.isActive) cont.resume(Result.success(0))
+                    return@addOnSuccessListener
+                }
+
+                val batch = db.batch()
+                for (doc in snapshot.documents) {
+                    batch.update(
+                        doc.reference,
+                        mapOf(
+                            "status" to Reservation.STATUS_CANCELLED,
+                            "cancelledBy" to Reservation.CANCELLED_BY_ADMIN
+                        )
+                    )
+                }
+
+                batch.commit()
+                    .addOnSuccessListener {
+                        if (cont.isActive) cont.resume(Result.success(snapshot.size()))
+                    }
+                    .addOnFailureListener { e ->
+                        if (cont.isActive) cont.resume(Result.failure(e))
+                    }
+            }
+            .addOnFailureListener { e ->
+                if (cont.isActive) cont.resume(Result.failure(e))
+            }
+    }
 }

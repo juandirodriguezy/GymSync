@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_bottom_sheet"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <!-- Bottom Sheet Handle -->
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/bg_sheet_handle" />
+
+    <!-- Title -->
+    <TextView
+        android:id="@+id/tvBottomSheetTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/gym_text_primary"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        tools:text="@string/title_add_class" />
+
+    <TextView
+        android:id="@+id/tvBottomSheetSubtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="16dp"
+        android:textColor="@color/gym_text_secondary"
+        android:textSize="13sp"
+        android:text="Ingresa los datos para programar la clase en el catálogo" />
+
+    <!-- Class Name Input -->
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/tilClassName"
+        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:hint="@string/hint_class_name"
+        app:boxStrokeColor="@color/gym_blue"
+        app:hintTextColor="@color/gym_blue">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etClassName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="textCapWords"
+            android:maxLines="1"
+            android:textColor="@color/gym_text_primary" />
+
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <!-- Instructor Input -->
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/tilClassInstructor"
+        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:hint="@string/hint_instructor_name"
+        app:boxStrokeColor="@color/gym_blue"
+        app:hintTextColor="@color/gym_blue">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etClassInstructor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="textPersonName|textCapWords"
+            android:maxLines="1"
+            android:textColor="@color/gym_text_primary" />
+
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <!-- Available Slots Input -->
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/tilClassSlots"
+        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp"
+        android:hint="@string/hint_available_slots"
+        app:boxStrokeColor="@color/gym_blue"
+        app:hintTextColor="@color/gym_blue">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etClassSlots"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="number"
+            android:maxLines="1"
+            android:textColor="@color/gym_text_primary" />
+
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <!-- Date & Time Selection Button -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:text="@string/label_class_datetime"
+        android:textColor="@color/gym_text_secondary"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnPickDateTime"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="24dp"
+        android:minHeight="48dp"
+        android:text="@string/btn_select_datetime"
+        android:textColor="@color/gym_text_primary"
+        android:textSize="14sp"
+        app:cornerRadius="12dp"
+        app:icon="@drawable/ic_schedule"
+        app:iconGravity="textStart"
+        app:iconTint="@color/gym_blue"
+        app:strokeColor="@color/gym_blue_medium" />
+
+    <!-- Save Class Button -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnSaveClass"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="50dp"
+        android:text="@string/btn_save_class"
+        android:textColor="@color/white"
+        android:textSize="15sp"
+        app:backgroundTint="@color/gym_blue"
+        app:cornerRadius="25dp" />
+
+    <!-- Loading Bar -->
+    <ProgressBar
+        android:id="@+id/progressSaveClass"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="12dp"
+        android:indeterminateTint="@color/gym_blue"
+        android:visibility="gone" />
+
+</LinearLayout>

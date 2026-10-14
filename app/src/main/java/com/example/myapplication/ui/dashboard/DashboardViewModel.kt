@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.data.model.Membership
 import com.example.myapplication.data.model.UserProfile
+import com.example.myapplication.data.repository.ClassRepository
 import com.example.myapplication.data.repository.ReservationRepository
 import com.example.myapplication.data.repository.UserRepository
 import com.google.firebase.auth.FirebaseAuth
@@ -35,12 +36,14 @@ class DashboardViewModel : ViewModel() {
     private val userId: String = currentUser?.uid ?: ""
 
     // ── Repositorios ──
+    private val classRepository = ClassRepository()
     private val reservationRepository = ReservationRepository()
     private val userRepository = UserRepository()
 
     // ── Jobs de listeners en tiempo real ──
     private var observeJob: Job? = null
     private var userObserveJob: Job? = null
+    private var classesObserveJob: Job? = null
 
     // ── Perfil del usuario en Firestore ──
     private val _userProfile = MutableLiveData<UserProfile?>()
@@ -99,6 +102,10 @@ class DashboardViewModel : ViewModel() {
     private val _gymClasses = MutableLiveData<List<GymClass>>()
     val gymClasses: LiveData<List<GymClass>> = _gymClasses
 
+    // Catálogo base obtenido de Firestore y conjunto de reservas activas
+    private var rawClassesFromFirestore: List<GymClass> = emptyList()
+    private var currentActiveReservationIds: Set<Int> = emptySet()
+
     /** Lista derivada: solo las clases que el usuario ha reservado */
     val reservedClasses: LiveData<List<GymClass>> = _gymClasses.map { classes ->
         classes.filter { it.isReserved }
@@ -128,20 +135,18 @@ class DashboardViewModel : ViewModel() {
     val lastReservedClass: LiveData<GymClass?> = _lastReservedClass
 
     init {
-        loadDummyData()
+        loadInitialDummyData()
+        startObservingClasses()
         startObservingReservations()
         startObservingUserProfile()
     }
 
     /**
-     * Carga el catálogo base de clases y la membresía del usuario.
-     * Aunque las reservas se sincronizan en tiempo real desde Firestore, el catálogo
-     * se genera localmente usando ZonedDateTime formateado a ISO-8601 UTC estricto
-     * para asegurar fechas relativas vigentes (mañana, pasado mañana, etc.).
+     * Retorna el conjunto de clases iniciales por defecto con horarios relativos al momento actual.
      */
-    private fun loadDummyData() {
+    private fun getInitialClasses(): List<GymClass> {
         val now = java.time.ZonedDateTime.now()
-        _gymClasses.value = listOf(
+        return listOf(
             GymClass(
                 id = 1,
                 name = "Spinning",
@@ -178,12 +183,44 @@ class DashboardViewModel : ViewModel() {
                 availableSlots = 6
             )
         )
+    }
+
+    /**
+     * Carga el catálogo base de clases y la membresía del usuario.
+     * Sirve como fallback inmediato para rendering offline o inicial.
+     */
+    private fun loadInitialDummyData() {
+        _gymClasses.value = getInitialClasses()
 
         _membership.value = Membership(
             planName = "Plan Premium",
             isActive = true,
             expirationDate = "15 de Diciembre, 2026"
         )
+    }
+
+    /**
+     * Escucha en tiempo real la colección `classes` de Firestore.
+     * Si la colección está vacía, la siembra automáticamente.
+     */
+    private fun startObservingClasses() {
+        classesObserveJob?.cancel()
+        classesObserveJob = viewModelScope.launch {
+            try {
+                classRepository.seedInitialClassesIfEmpty()
+            } catch (_: Exception) {
+                // Si no hay permisos o no hay red aún, continuar con la observación
+            }
+
+            classRepository.observeActiveClasses()
+                .catch { /* Si Firestore está offline o hay error, conservar catálogo actual */ }
+                .collectLatest { classes ->
+                    if (classes.isNotEmpty()) {
+                        rawClassesFromFirestore = classes
+                        applyReservations(currentActiveReservationIds)
+                    }
+                }
+        }
     }
 
     /**
@@ -274,10 +311,11 @@ class DashboardViewModel : ViewModel() {
     private fun applyReservations(reservedClassIds: Set<Int>) {
         // Partimos de los datos base (sin reservas) para evitar
         // decrementos acumulativos en availableSlots.
-        loadDummyData()
-        val updatedClasses = _gymClasses.value?.map { gymClass ->
+        currentActiveReservationIds = reservedClassIds
+        val baseList = if (rawClassesFromFirestore.isNotEmpty()) rawClassesFromFirestore else getInitialClasses()
+        val updatedClasses = baseList.map { gymClass ->
             if (gymClass.id in reservedClassIds) {
-                gymClass.copy(isReserved = true, availableSlots = gymClass.availableSlots - 1)
+                gymClass.copy(isReserved = true, availableSlots = maxOf(0, gymClass.availableSlots - 1))
             } else {
                 gymClass
             }

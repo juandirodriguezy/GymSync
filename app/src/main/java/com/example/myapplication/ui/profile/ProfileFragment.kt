@@ -45,6 +45,7 @@ class ProfileFragment : Fragment() {
         setupEditProfileButton()
         setupStats()
         setupMembership()
+        setupAdminAccess()
         setupLogout()
     }
 
@@ -171,6 +172,22 @@ class ProfileFragment : Fragment() {
             val dotColor = if (membership.isActive) R.color.gym_green else R.color.gym_red
             binding.viewStatusDot.backgroundTintList =
                 ContextCompat.getColorStateList(requireContext(), dotColor)
+        }
+    }
+
+    /**
+     * Muestra la tarjeta de acceso al Panel de Administrador si el usuario
+     * tiene asignado el rol "admin" en Firestore.
+     */
+    private fun setupAdminAccess() {
+        viewModel.userProfile.observe(viewLifecycleOwner) { profile ->
+            val isAdmin = profile?.isAdmin == true
+            binding.cardAdminAccess.visibility = if (isAdmin) View.VISIBLE else View.GONE
+        }
+
+        binding.btnOpenAdmin.setOnClickListener {
+            val intent = Intent(requireContext(), com.example.myapplication.ui.admin.AdminActivity::class.java)
+            startActivity(intent)
         }
     }
 

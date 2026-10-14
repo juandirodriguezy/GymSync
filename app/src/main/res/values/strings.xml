@@ -154,4 +154,44 @@
     <string name="bmi_overweight">Sobrepeso</string>
     <string name="bmi_obesity">Obesidad</string>
     <string name="bmi_format">IMC (%1$s)</string>
+
+    <!-- Admin Panel -->
+    <string name="admin_panel_title">Panel de Administrador</string>
+    <string name="admin_panel_subtitle">Gestión de clases y asistencias</string>
+    <string name="admin_tab_classes">Clases</string>
+    <string name="admin_tab_attendance">Asistencias</string>
+    <string name="btn_new_class">Nueva Clase</string>
+    <string name="btn_edit_class">Editar</string>
+    <string name="btn_delete_class">Eliminar</string>
+    <string name="btn_view_attendance">Ver Asistencias</string>
+    <string name="dialog_delete_class_title">¿Eliminar clase?</string>
+    <string name="dialog_delete_class_message">Se desactivará la clase \"%1$s\" y se cancelarán automáticamente todas las reservas activas asociadas. ¿Deseas continuar?</string>
+    <string name="btn_confirm_delete">Eliminar</string>
+    <string name="btn_cancel">Cancelar</string>
+    <string name="title_add_class">Crear Nueva Clase</string>
+    <string name="title_edit_class">Editar Clase</string>
+    <string name="hint_class_name">Nombre de la clase (ej. Spinning)</string>
+    <string name="hint_instructor_name">Instructor (ej. Carlos López)</string>
+    <string name="hint_available_slots">Cupos disponibles (ej. 15)</string>
+    <string name="label_class_datetime">Fecha y Hora</string>
+    <string name="btn_select_datetime">Seleccionar fecha y hora</string>
+    <string name="btn_save_class">Guardar Clase</string>
+    <string name="error_empty_class_name">Ingresa el nombre de la clase</string>
+    <string name="error_empty_instructor">Ingresa el instructor</string>
+    <string name="error_invalid_slots">Ingresa un número válido de cupos (mínimo 1)</string>
+    <string name="error_select_datetime">Selecciona la fecha y hora de la clase</string>
+    <string name="class_saved_success">¡Clase guardada exitosamente!</string>
+    <string name="empty_admin_classes_title">No hay clases activas</string>
+    <string name="empty_admin_classes_subtitle">Toca el botón + para programar una nueva clase</string>
+    <string name="title_select_class_for_attendance">Selecciona una clase para ver la lista de alumnos</string>
+    <string name="empty_attendance_title">Sin alumnos inscritos</string>
+    <string name="empty_attendance_subtitle">Ningún usuario ha reservado esta clase todavía</string>
+    <string name="btn_mark_attendance">Marcar Asistencia</string>
+    <string name="badge_attended">Asistió ✓</string>
+    <string name="badge_active">Pendiente</string>
+    <string name="badge_cancelled">Cancelada</string>
+    <string name="attendance_marked_success">Asistencia confirmada para %1$s ✓</string>
+    <string name="admin_access_card_title">Panel de Administración</string>
+    <string name="admin_access_card_subtitle">Gestiona el catálogo de clases y asistencias del gimnasio</string>
+    <string name="btn_open_admin_panel">Abrir Panel</string>
 </resources>
