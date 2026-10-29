@@ -25,7 +25,7 @@ El proyecto sigue una arquitectura **MVVM (Model-View-ViewModel)** y está const
     *   **Ngrok:** Túnel seguro para exponer el puerto 5678 del Docker local a Internet, permitiendo que la app funcione desde cualquier red Wi-Fi (como la de la universidad).
     *   **Make.com:** Plataforma en la nube que atrapa el webhook de n8n, almacena la reserva en Firestore y envía notificaciones por correo electrónico mediante la API de Gmail.
 
-## 📁 Estructura del Proyecto
+## 📁 Estructura del Proyecto <!-- configuración base de datos GymSync -->
 
 *   `ui/auth/`: Lógica de inicio de sesión y registro.
 *   `ui/dashboard/`: Pantalla de inicio con métricas y clases inminentes.
