@@ -14,6 +14,7 @@ import com.example.myapplication.R
 import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.databinding.ActivityAdminBinding
 import com.example.myapplication.utils.DateFormatter
+import com.example.myapplication.utils.showSkeleton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.tabs.TabLayout
@@ -203,12 +204,10 @@ class AdminActivity : AppCompatActivity() {
         // ── Clases ──
         viewModel.classes.observe(this) { list ->
             classAdapter.submitList(list)
-            binding.layoutEmptyClasses.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+            renderClassesState()
         }
 
-        viewModel.isLoadingClasses.observe(this) { isLoading ->
-            binding.progressClasses.visibility = if (isLoading) View.VISIBLE else View.GONE
-        }
+        viewModel.isLoadingClasses.observe(this) { renderClassesState() }
 
         // ── Clase seleccionada para asistencia ──
         viewModel.selectedClass.observe(this) { selected ->
@@ -232,14 +231,10 @@ class AdminActivity : AppCompatActivity() {
         // ── Alumnos inscritos / Asistencias ──
         viewModel.attendanceList.observe(this) { list ->
             attendanceAdapter.submitList(list)
-            val hasSelectedClass = viewModel.selectedClass.value != null
-            binding.layoutEmptyAttendance.visibility =
-                if (hasSelectedClass && list.isEmpty()) View.VISIBLE else View.GONE
+            renderAttendanceState()
         }
 
-        viewModel.isLoadingAttendance.observe(this) { isLoading ->
-            binding.progressAttendance.visibility = if (isLoading) View.VISIBLE else View.GONE
-        }
+        viewModel.isLoadingAttendance.observe(this) { renderAttendanceState() }
 
         // ── Mensajes de error o informativos ──
         viewModel.statusMessage.observe(this) { message ->
@@ -248,5 +243,31 @@ class AdminActivity : AppCompatActivity() {
                 viewModel.clearStatusMessage()
             }
         }
+    }
+
+    /** Skeleton mientras carga el catálogo; luego lista o estado vacío (sin parpadeo inicial). */
+    private fun renderClassesState() {
+        val loading = viewModel.isLoadingClasses.value == true
+        val list = viewModel.classes.value.orEmpty()
+        binding.skeletonAdminClasses.root.showSkeleton(loading)
+        binding.rvAdminClasses.visibility = if (loading) View.GONE else View.VISIBLE
+        binding.layoutEmptyClasses.visibility = if (!loading && list.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    /** Skeleton mientras se resuelven las reservas y perfiles de los alumnos de la clase seleccionada. */
+    private fun renderAttendanceState() {
+        val loading = viewModel.isLoadingAttendance.value == true
+        val list = viewModel.attendanceList.value.orEmpty()
+        val hasSelectedClass = viewModel.selectedClass.value != null
+        binding.skeletonAdminAttendance.root.showSkeleton(loading)
+        binding.rvAdminAttendance.visibility = if (loading) View.GONE else View.VISIBLE
+        binding.layoutEmptyAttendance.visibility =
+            if (!loading && hasSelectedClass && list.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    override fun onDestroy() {
+        binding.skeletonAdminClasses.root.stopShimmer()
+        binding.skeletonAdminAttendance.root.stopShimmer()
+        super.onDestroy()
     }
 }

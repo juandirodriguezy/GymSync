@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder de tarjeta de clase horizontal (réplica de item_gym_class.xml) -->
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="@dimen/gym_class_card_width"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="14dp"
+    app:cardBackgroundColor="@color/white"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="0dp"
+    app:strokeColor="@color/gym_skeleton_highlight"
+    app:strokeWidth="1dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- Nombre de clase -->
+        <View
+            android:layout_width="110dp"
+            android:layout_height="18dp"
+            android:background="@drawable/bg_skeleton_rect" />
+
+        <!-- Horario -->
+        <View
+            android:layout_width="130dp"
+            android:layout_height="12dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_skeleton_rect" />
+
+        <!-- Instructor -->
+        <View
+            android:layout_width="95dp"
+            android:layout_height="12dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_skeleton_rect" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="14dp"
+            android:layout_marginBottom="14dp"
+            android:background="@color/gym_divider" />
+
+        <!-- Cupos + botón -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <View
+                android:layout_width="60dp"
+                android:layout_height="12dp"
+                android:background="@drawable/bg_skeleton_rect" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <View
+                android:layout_width="80dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_skeleton_rect" />
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

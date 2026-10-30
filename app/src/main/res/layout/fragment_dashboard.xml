@@ -26,6 +26,11 @@
             android:textSize="20sp"
             android:textStyle="bold" />
 
+        <!-- Skeleton de carga (clases + membresía) mientras Firestore responde -->
+        <include
+            android:id="@+id/skeletonDashboard"
+            layout="@layout/layout_skeleton_dashboard" />
+
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvGymClasses"
             android:layout_width="match_parent"
@@ -63,6 +68,7 @@
 
         <!-- ── Sección 2: Mi Membresía ── -->
         <TextView
+            android:id="@+id/tvMembershipTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="20dp"

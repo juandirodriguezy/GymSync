@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.myapplication.R
 import com.example.myapplication.databinding.FragmentDashboardBinding
 import com.example.myapplication.ui.adapter.GymClassAdapter
+import com.example.myapplication.utils.showSkeleton
 import com.google.android.material.snackbar.Snackbar
 
 import androidx.lifecycle.lifecycleScope
@@ -64,15 +65,12 @@ class DashboardFragment : Fragment() {
 
     private fun observeViewModel() {
         viewModel.gymClasses.observe(viewLifecycleOwner) { classes ->
-            if (classes.isEmpty()) {
-                binding.emptyDashboardClasses.visibility = View.VISIBLE
-                binding.rvGymClasses.visibility = View.GONE
-            } else {
-                binding.emptyDashboardClasses.visibility = View.GONE
-                binding.rvGymClasses.visibility = View.VISIBLE
-                gymClassAdapter.submitList(classes)
-            }
+            gymClassAdapter.submitList(classes)
+            renderClassesState()
         }
+
+        // Skeleton: oculta carrusel, estado vacío y membresía hasta la primera respuesta de Firestore
+        viewModel.isLoadingClasses.observe(viewLifecycleOwner) { renderClassesState() }
 
         viewModel.membership.observe(viewLifecycleOwner) { membership ->
             binding.tvMembershipPlan.text = membership.planName
@@ -99,9 +97,45 @@ class DashboardFragment : Fragment() {
                     .show()
             }
         }
+
+        viewModel.isLoadingProfile.observe(viewLifecycleOwner) { renderClassesState() }
+    }
+
+    /**
+     * Decide qué mostrar: skeleton (cargando), estado vacío o carrusel de clases.
+     * El skeleton se mantiene mientras carguen las clases o el perfil (membresía real),
+     * evitando el parpadeo de datos de respaldo ("Plan Premium") o del estado vacío.
+     */
+    private fun renderClassesState() {
+        val b = _binding ?: return
+        val loading = viewModel.isLoadingClasses.value == true ||
+            viewModel.isLoadingProfile.value == true
+        val classes = viewModel.gymClasses.value.orEmpty()
+
+        b.skeletonDashboard.root.showSkeleton(loading)
+
+        val contentVisibility = if (loading) View.GONE else View.VISIBLE
+        b.tvMembershipTitle.visibility = contentVisibility
+        b.cardMembership.visibility = contentVisibility
+
+        when {
+            loading -> {
+                b.rvGymClasses.visibility = View.GONE
+                b.emptyDashboardClasses.visibility = View.GONE
+            }
+            classes.isEmpty() -> {
+                b.rvGymClasses.visibility = View.GONE
+                b.emptyDashboardClasses.visibility = View.VISIBLE
+            }
+            else -> {
+                b.rvGymClasses.visibility = View.VISIBLE
+                b.emptyDashboardClasses.visibility = View.GONE
+            }
+        }
     }
 
     override fun onDestroyView() {
+        _binding?.skeletonDashboard?.root?.stopShimmer()
         super.onDestroyView()
         _binding = null
     }

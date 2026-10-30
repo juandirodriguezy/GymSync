@@ -77,4 +77,20 @@ object DateFormatter {
             ""
         }
     }
+
+    /**
+     * Convierte una fecha ISO-8601 (UTC o con zona) a milisegundos desde época (epoch).
+     * Usado por [com.example.myapplication.workers.ClassReminderScheduler] para calcular
+     * el retardo de los recordatorios.
+     *
+     * @return Milisegundos epoch, o null si la cadena no es una fecha válida.
+     */
+    fun parseToEpochMillis(isoString: String): Long? {
+        if (isoString.isBlank()) return null
+        return try {
+            parseDate(isoString).toInstant().toEpochMilli()
+        } catch (e: Exception) {
+            null
+        }
+    }
 }

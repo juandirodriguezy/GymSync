@@ -113,14 +113,10 @@
 
             </LinearLayout>
 
-            <!-- Loading Clases -->
-            <ProgressBar
-                android:id="@+id/progressClasses"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:indeterminateTint="@color/gym_blue"
-                android:visibility="gone" />
+            <!-- Skeleton de carga: Clases -->
+            <include
+                android:id="@+id/skeletonAdminClasses"
+                layout="@layout/layout_skeleton_list" />
 
             <!-- Floating Action Button: Add Class -->
             <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
@@ -265,14 +261,10 @@
 
                 </LinearLayout>
 
-                <!-- Loading Asistencias -->
-                <ProgressBar
-                    android:id="@+id/progressAttendance"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:indeterminateTint="@color/gym_blue"
-                    android:visibility="gone" />
+                <!-- Skeleton de carga: Alumnos inscritos -->
+                <include
+                    android:id="@+id/skeletonAdminAttendance"
+                    layout="@layout/layout_skeleton_list" />
 
             </FrameLayout>
 

@@ -169,6 +169,11 @@
             android:overScrollMode="never"
             android:padding="@dimen/screen_padding_horizontal" />
 
+        <!-- Skeleton de carga -->
+        <include
+            android:id="@+id/skeletonSchedule"
+            layout="@layout/layout_skeleton_list" />
+
     </FrameLayout>
 
 </LinearLayout>

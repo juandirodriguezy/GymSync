@@ -1,15 +1,57 @@
+# ====================================================================
+# Android Studio / Gradle / Compilación
+# ====================================================================
 *.iml
 .gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
+.idea/
+.kotlin/
 /build
-/captures
+/*/build
+captures/
 .externalNativeBuild
 .cxx
+
+# ====================================================================
+# Archivos de Configuración Local y Secretos Sensibles
+# ====================================================================
+# SDK local y propiedades del equipo
 local.properties
+gradle.properties.local
+
+# Claves de firma de APK/AAB (NUNCA deben subirse a un repositorio)
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+
+# Variables de entorno locales
+.env
+.env.*
+
+# ====================================================================
+# Archivos de Memoria IA, Contexto y Temporales
+# ====================================================================
+PROJECT_CONTEXT.md
+GEMINI.md
+.agents/
+scratch/
+brain/
+*.log
+
+# ====================================================================
+# Archivos Basura de Sistemas Operativos
+# ====================================================================
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini
+*.bak
+*.tmp
+
+# ====================================================================
+# Firebase Google Services (Nota de Seguridad)
+# ====================================================================
+# Si tu repositorio en GitHub es PÚBLICO, descomenta la siguiente línea
+# para que los bots de GitHub no detecten la API Key de Firebase:
+# /app/google-services.json
