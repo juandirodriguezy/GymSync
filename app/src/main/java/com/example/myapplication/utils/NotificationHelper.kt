@@ -28,9 +28,17 @@ object NotificationHelper {
     private const val CHANNEL_NAME = "Reservas de Clases"
     private const val CHANNEL_DESC = "Notificaciones sobre el estado de tus reservas en GymSync"
 
+    /** Canal independiente para recordatorios, así el usuario puede silenciarlos por separado. */
+    const val REMINDER_CHANNEL_ID = "gymsync_reminders_channel"
+    private const val REMINDER_CHANNEL_NAME = "Recordatorios de Clases"
+    private const val REMINDER_CHANNEL_DESC = "Avisos antes de que comiencen tus clases reservadas"
+
+    /** Offset de ID para no sobrescribir notificaciones de confirmación (classId) ni cancelación (+1000). */
+    private const val REMINDER_ID_OFFSET = 2000
+
     /**
-     * Crea el canal de notificaciones requerido para Android 8.0 (API 26) o superior.
-     * Configurado con alta importancia para permitir alertas visuales (heads-up) y sonido.
+     * Crea los canales de notificaciones requeridos para Android 8.0 (API 26) o superior.
+     * Configurados con alta importancia para permitir alertas visuales (heads-up) y sonido.
      *
      * @param context Contexto de la aplicación
      */
@@ -41,9 +49,73 @@ object NotificationHelper {
                 description = CHANNEL_DESC
                 enableVibration(true)
             }
+            val reminderChannel = NotificationChannel(
+                REMINDER_CHANNEL_ID, REMINDER_CHANNEL_NAME, importance
+            ).apply {
+                description = REMINDER_CHANNEL_DESC
+                enableVibration(true)
+            }
             val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.createNotificationChannel(channel)
+            notificationManager.createNotificationChannel(reminderChannel)
         }
+    }
+
+    /**
+     * Muestra un recordatorio de que una clase reservada está por comenzar.
+     * Invocado por [com.example.myapplication.workers.ClassReminderWorker] en segundo plano.
+     *
+     * @param minutesLeft Minutos restantes hasta el inicio (60 en el caso estándar,
+     *                    menos si la reserva se hizo con poca antelación).
+     */
+    fun showClassReminder(
+        context: Context,
+        classId: Int,
+        className: String,
+        instructor: String,
+        formattedTime: String,
+        minutesLeft: Long
+    ) {
+        // El canal puede no existir si la app no se ha abierto desde un reinicio
+        createNotificationChannel(context)
+        if (!hasNotificationPermission(context)) return
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra("EXTRA_NAV_TARGET", "reservations")
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            classId + REMINDER_ID_OFFSET,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val timeLeftText = when {
+            minutesLeft >= 60 -> "en 1 hora"
+            minutesLeft <= 1 -> "en un momento"
+            else -> "en $minutesLeft min"
+        }
+        val timeSuffix = if (formattedTime.isNotEmpty()) " ($formattedTime)" else ""
+
+        val notification = NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_schedule)
+            .setColor(ContextCompat.getColor(context, R.color.gym_blue))
+            .setContentTitle("¡Tu clase comienza pronto! ⏰")
+            .setContentText("$className con $instructor comienza $timeLeftText")
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    "Tu clase de $className con $instructor comienza $timeLeftText$timeSuffix. " +
+                        "¡No olvides tu toalla e hidratación! 💧"
+                )
+            )
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(classId + REMINDER_ID_OFFSET, notification)
     }
 
     /**

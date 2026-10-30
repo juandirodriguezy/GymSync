@@ -193,6 +193,8 @@ class ProfileFragment : Fragment() {
 
     private fun setupLogout() {
         binding.btnLogout.setOnClickListener {
+            // Cancelar todos los recordatorios programados en segundo plano al cerrar sesión
+            com.example.myapplication.workers.ClassReminderScheduler.cancelAll(requireContext())
             FirebaseAuth.getInstance().signOut()
             val intent = Intent(requireContext(), LoginActivity::class.java)
             intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

@@ -12,6 +12,7 @@ import com.example.myapplication.R
 import com.example.myapplication.databinding.FragmentScheduleBinding
 import com.example.myapplication.ui.adapter.ScheduleClassAdapter
 import com.example.myapplication.ui.dashboard.DashboardViewModel
+import com.example.myapplication.utils.showSkeleton
 import com.google.android.material.snackbar.Snackbar
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.collectLatest
@@ -83,15 +84,11 @@ class ScheduleFragment : Fragment() {
 
     private fun observeViewModel() {
         viewModel.classesForSelectedDay.observe(viewLifecycleOwner) { classes ->
-            if (classes.isEmpty()) {
-                binding.emptySchedule.visibility = View.VISIBLE
-                binding.rvScheduleClasses.visibility = View.GONE
-            } else {
-                binding.emptySchedule.visibility = View.GONE
-                binding.rvScheduleClasses.visibility = View.VISIBLE
-                scheduleAdapter.submitList(classes)
-            }
+            scheduleAdapter.submitList(classes)
+            renderState()
         }
+
+        viewModel.isLoadingClasses.observe(viewLifecycleOwner) { renderState() }
         
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.errorEvents.collectLatest { errorMessage ->
@@ -103,7 +100,19 @@ class ScheduleFragment : Fragment() {
         }
     }
 
+    /** Muestra skeleton mientras carga el catálogo; luego la lista del día o el estado vacío. */
+    private fun renderState() {
+        val b = _binding ?: return
+        val loading = viewModel.isLoadingClasses.value == true
+        val classes = viewModel.classesForSelectedDay.value.orEmpty()
+
+        b.skeletonSchedule.root.showSkeleton(loading)
+        b.emptySchedule.visibility = if (!loading && classes.isEmpty()) View.VISIBLE else View.GONE
+        b.rvScheduleClasses.visibility = if (!loading && classes.isNotEmpty()) View.VISIBLE else View.GONE
+    }
+
     override fun onDestroyView() {
+        _binding?.skeletonSchedule?.root?.stopShimmer()
         super.onDestroyView()
         _binding = null
     }

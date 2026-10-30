@@ -55,6 +55,10 @@ dependencies {
     implementation(libs.androidx.fragment.ktx)
     implementation("androidx.webkit:webkit:1.17.0")
     implementation("androidx.core:core-splashscreen:1.2.0")
+    // Recordatorios de clases en segundo plano (persisten tras reinicios)
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
+    // Skeletons animados (efecto shimmer) durante la carga de datos
+    implementation("com.facebook.shimmer:shimmer:0.5.0")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

@@ -12,6 +12,7 @@ import com.example.myapplication.R
 import com.example.myapplication.databinding.FragmentReservationsBinding
 import com.example.myapplication.ui.adapter.ReservationAdapter
 import com.example.myapplication.ui.dashboard.DashboardViewModel
+import com.example.myapplication.utils.showSkeleton
 import com.google.android.material.snackbar.Snackbar
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.collectLatest
@@ -67,15 +68,13 @@ class ReservationsFragment : Fragment() {
 
     private fun observeViewModel() {
         viewModel.reservedClasses.observe(viewLifecycleOwner) { reserved ->
-            if (reserved.isEmpty()) {
-                binding.emptyState.visibility = View.VISIBLE
-                binding.rvReservations.visibility = View.GONE
-            } else {
-                binding.emptyState.visibility = View.GONE
-                binding.rvReservations.visibility = View.VISIBLE
-                reservationAdapter.submitList(reserved)
-            }
+            reservationAdapter.submitList(reserved)
+            renderState()
         }
+
+        // Las reservas se cruzan con el catálogo: esperar ambas cargas antes de decidir
+        viewModel.isLoadingReservations.observe(viewLifecycleOwner) { renderState() }
+        viewModel.isLoadingClasses.observe(viewLifecycleOwner) { renderState() }
         
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.errorEvents.collectLatest { errorMessage ->
@@ -87,7 +86,20 @@ class ReservationsFragment : Fragment() {
         }
     }
 
+    /** Muestra skeleton mientras carga; luego la lista o el estado vacío (sin parpadeos). */
+    private fun renderState() {
+        val b = _binding ?: return
+        val loading = viewModel.isLoadingReservations.value == true ||
+            viewModel.isLoadingClasses.value == true
+        val reserved = viewModel.reservedClasses.value.orEmpty()
+
+        b.skeletonReservations.root.showSkeleton(loading)
+        b.emptyState.visibility = if (!loading && reserved.isEmpty()) View.VISIBLE else View.GONE
+        b.rvReservations.visibility = if (!loading && reserved.isNotEmpty()) View.VISIBLE else View.GONE
+    }
+
     override fun onDestroyView() {
+        _binding?.skeletonReservations?.root?.stopShimmer()
         super.onDestroyView()
         _binding = null
     }

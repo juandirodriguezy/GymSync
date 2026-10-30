@@ -1,9 +1,10 @@
 package com.example.myapplication.ui.dashboard
 
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MediatorLiveData
 import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.data.model.GymClass
@@ -12,9 +13,11 @@ import com.example.myapplication.data.model.UserProfile
 import com.example.myapplication.data.repository.ClassRepository
 import com.example.myapplication.data.repository.ReservationRepository
 import com.example.myapplication.data.repository.UserRepository
+import com.example.myapplication.workers.ClassReminderScheduler
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.userProfileChangeRequest
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
@@ -28,8 +31,10 @@ import kotlinx.coroutines.launch
  * en tiempo real con Firestore y Firebase Auth.
  *
  * Las reservas se persisten en Firestore via [ReservationRepository].
+ * Extiende [AndroidViewModel] para disponer del Context de aplicación al programar
+ * recordatorios con WorkManager ([ClassReminderScheduler]) sin fugas de memoria.
  */
-class DashboardViewModel : ViewModel() {
+class DashboardViewModel(application: Application) : AndroidViewModel(application) {
 
     // ── Datos del usuario (Firebase Auth + Firestore) ──
     private val currentUser = FirebaseAuth.getInstance().currentUser
@@ -134,11 +139,37 @@ class DashboardViewModel : ViewModel() {
     private val _lastReservedClass = MutableLiveData<GymClass?>()
     val lastReservedClass: LiveData<GymClass?> = _lastReservedClass
 
+    // ── Estados de carga inicial (Skeletons / Shimmer) ──
+    // Permanecen en true hasta la primera emisión de Firestore, evitando mostrar
+    // estados vacíos o datos de respaldo de forma fugaz (flicker).
+    private val _isLoadingClasses = MutableLiveData(true)
+    val isLoadingClasses: LiveData<Boolean> = _isLoadingClasses
+
+    private val _isLoadingReservations = MutableLiveData(true)
+    val isLoadingReservations: LiveData<Boolean> = _isLoadingReservations
+
+    private val _isLoadingProfile = MutableLiveData(true)
+    val isLoadingProfile: LiveData<Boolean> = _isLoadingProfile
+
     init {
         loadInitialDummyData()
         startObservingClasses()
         startObservingReservations()
         startObservingUserProfile()
+        startLoadingSafetyTimeout()
+    }
+
+    /**
+     * Si Firestore no responde (sin red y sin caché), libera los skeletons tras
+     * [LOADING_TIMEOUT_MS] para mostrar los datos de respaldo o el estado vacío.
+     */
+    private fun startLoadingSafetyTimeout() {
+        viewModelScope.launch {
+            delay(LOADING_TIMEOUT_MS)
+            if (_isLoadingClasses.value == true) _isLoadingClasses.value = false
+            if (_isLoadingReservations.value == true) _isLoadingReservations.value = false
+            if (_isLoadingProfile.value == true) _isLoadingProfile.value = false
+        }
     }
 
     /**
@@ -213,12 +244,13 @@ class DashboardViewModel : ViewModel() {
             }
 
             classRepository.observeActiveClasses()
-                .catch { /* Si Firestore está offline o hay error, conservar catálogo actual */ }
+                .catch { _isLoadingClasses.value = false /* Si Firestore está offline o hay error, conservar catálogo actual */ }
                 .collectLatest { classes ->
                     if (classes.isNotEmpty()) {
                         rawClassesFromFirestore = classes
                         applyReservations(currentActiveReservationIds)
                     }
+                    _isLoadingClasses.value = false
                 }
         }
     }
@@ -230,20 +262,29 @@ class DashboardViewModel : ViewModel() {
      * automáticamente y la UI se actualiza sin intervención del usuario.
      */
     private fun startObservingReservations() {
-        if (userId.isEmpty()) return
+        if (userId.isEmpty()) {
+            _isLoadingReservations.value = false
+            return
+        }
 
         observeJob?.cancel()
         observeJob = viewModelScope.launch {
             reservationRepository.observeActiveReservations(userId)
-                .catch { /* Si Firestore falla, mantener datos locales */ }
+                .catch { _isLoadingReservations.value = false /* Si Firestore falla, mantener datos locales */ }
                 .collectLatest { reservations ->
                     val currentIds = reservations.map { it.classId }.toSet()
+                    val newIds: Set<Int>
+                    val removedIds: Set<Int>
 
                     if (isInitialReservationLoad) {
                         // En la primera carga, registrar las reservas existentes silenciosamente
                         knownReservationIds.addAll(currentIds)
                         isInitialReservationLoad = false
+                        newIds = emptySet()
+                        removedIds = emptySet()
                     } else {
+                        newIds = currentIds - knownReservationIds
+                        removedIds = knownReservationIds - currentIds
                         // Detectar reservas añadidas recientemente (creadas por el servidor / Webhook)
                         for (reservation in reservations) {
                             if (reservation.classId !in knownReservationIds) {
@@ -267,7 +308,21 @@ class DashboardViewModel : ViewModel() {
                         knownReservationIds.retainAll(currentIds)
                     }
 
+                    // Programar / reprogramar / cancelar recordatorios en segundo plano (WorkManager).
+                    // Cubre cancelaciones hechas por el administrador (la reserva desaparece de las activas).
+                    try {
+                        ClassReminderScheduler.syncReminders(
+                            context = getApplication(),
+                            reservations = reservations,
+                            newClassIds = newIds,
+                            removedClassIds = removedIds
+                        )
+                    } catch (e: Exception) {
+                        android.util.Log.e("DashboardViewModel", "Error sincronizando recordatorios: ${e.message}", e)
+                    }
+
                     applyReservations(currentIds)
+                    _isLoadingReservations.value = false
                 }
         }
     }
@@ -277,13 +332,17 @@ class DashboardViewModel : ViewModel() {
      * Sincroniza dinámicamente el nombre, correo, estadísticas y estado de membresía.
      */
     private fun startObservingUserProfile() {
-        if (userId.isEmpty()) return
+        if (userId.isEmpty()) {
+            _isLoadingProfile.value = false
+            return
+        }
 
         userObserveJob?.cancel()
         userObserveJob = viewModelScope.launch {
             userRepository.observeUserProfile(userId)
-                .catch { /* Si Firestore falla o está offline, mantener fallback local */ }
+                .catch { _isLoadingProfile.value = false /* Si Firestore falla o está offline, mantener fallback local */ }
                 .collectLatest { profile ->
+                    _isLoadingProfile.value = false
                     if (profile != null) {
                         _userProfile.value = profile
 
@@ -476,6 +535,7 @@ class DashboardViewModel : ViewModel() {
                             reservationRepository.cancelReservationByClassId(userId, classId)
                             android.util.Log.d("Firestore", "Cancelación guardada exitosamente en Firestore")
                             knownReservationIds.remove(classId)
+                            ClassReminderScheduler.cancelReminder(getApplication(), classId)
                             _notificationEvents.emit(
                                 NotificationEvent.Cancelled(classId, gymClass.name)
                             )
@@ -533,6 +593,7 @@ class DashboardViewModel : ViewModel() {
                 reservationRepository.cancelReservationByClassName(userId, className)
                 android.util.Log.d("Firestore", "Cancelación (voz) guardada exitosamente en Firestore")
                 knownReservationIds.remove(gymClass.id)
+                ClassReminderScheduler.cancelReminder(getApplication(), gymClass.id)
                 _notificationEvents.emit(
                     NotificationEvent.Cancelled(gymClass.id, gymClass.name)
                 )
@@ -642,5 +703,10 @@ class DashboardViewModel : ViewModel() {
                 onResult(false, e.message ?: "Error inesperado al guardar datos")
             }
         }
+    }
+
+    companion object {
+        /** Tiempo máximo que se muestran los skeletons si Firestore no responde. */
+        private const val LOADING_TIMEOUT_MS = 8_000L
     }
 }
