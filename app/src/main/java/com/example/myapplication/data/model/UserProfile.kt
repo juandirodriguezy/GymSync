@@ -32,6 +32,29 @@ data class UserProfile(
         get() = role.equals(ROLE_ADMIN, ignoreCase = true)
 
     /**
+     * Calcula el Índice de Masa Corporal (IMC).
+     * Retorna null si el peso o la estatura no están configurados o no son válidos (> 0).
+     */
+    fun calculateBmi(): Double? {
+        if (weight <= 0.0 || height <= 0.0) return null
+        val heightInMeters = height / 100.0
+        return weight / (heightInMeters * heightInMeters)
+    }
+
+    /**
+     * Categoriza el IMC según los estándares de la OMS.
+     */
+    fun getBmiCategory(): BmiCategory {
+        val bmi = calculateBmi() ?: return BmiCategory.UNKNOWN
+        return when {
+            bmi < 18.5 -> BmiCategory.UNDERWEIGHT
+            bmi < 25.0 -> BmiCategory.NORMAL
+            bmi < 30.0 -> BmiCategory.OVERWEIGHT
+            else -> BmiCategory.OBESITY
+        }
+    }
+
+    /**
      * Convierte a un Map para guardar en Firestore.
      * Firestore necesita Map<String, Any> para escritura.
      */
@@ -87,4 +110,15 @@ data class UserProfile(
             )
         }
     }
+}
+
+/**
+ * Categorías nutricionales del Índice de Masa Corporal (IMC) según la OMS.
+ */
+enum class BmiCategory {
+    UNDERWEIGHT,
+    NORMAL,
+    OVERWEIGHT,
+    OBESITY,
+    UNKNOWN
 }
