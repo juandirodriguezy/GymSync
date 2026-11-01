@@ -1,0 +1,89 @@
+trigger:
+  branches:
+    include:
+      - master
+      - develop
+
+pr:
+  branches:
+    include:
+      - master
+      - develop
+
+pool:
+  vmImage: 'ubuntu-24.04' # Versión LTS fija (elimina advertencias de migración)
+
+variables:
+  JAVA_VERSION: '17'
+  GRADLE_USER_HOME: $(Pipeline.Workspace)/.gradle
+
+steps:
+# 1. Configurar Java 17
+- task: JavaToolInstaller@0
+  displayName: 'Configurar JDK $(JAVA_VERSION)'
+  inputs:
+    versionSpec: '$(JAVA_VERSION)'
+    jdkArchitectureOption: 'x64'
+    jdkSourceOption: 'PreInstalled'
+
+# 2. Caché de dependencias de Gradle (acelera los builds drásticamente)
+- task: Cache@2
+  displayName: 'Restaurar / Guardar Caché de Gradle'
+  inputs:
+    key: 'gradle | "$(Agent.OS)" | **/build.gradle.kts'
+    restoreKeys: |
+      gradle | "$(Agent.OS)"
+    path: $(GRADLE_USER_HOME)
+
+# 3. Permisos de ejecución a gradlew
+- script: |
+    if [ -f "gradlew" ]; then
+      chmod +x gradlew
+    elif [ -f "src/gradlew" ]; then
+      cd src && chmod +x gradlew
+    fi
+  displayName: 'Otorgar permisos a gradlew'
+
+# 4. Pruebas Unitarias Estrictas (Criterio 5 Rúbrica)
+- script: |
+    if [ -f "gradlew" ]; then
+      ./gradlew testDebugUnitTest --no-daemon
+    elif [ -f "src/gradlew" ]; then
+      cd src && ./gradlew testDebugUnitTest --no-daemon
+    fi
+  displayName: 'Ejecutar Pruebas Unitarias'
+
+# 5. Publicar Reporte JUnit Oficial
+- task: PublishTestResults@2
+  displayName: 'Publicar Reporte de Tests'
+  condition: always()
+  inputs:
+    testResultsFormat: 'JUnit'
+    testResultsFiles: '**/test-results/**/*.xml'
+    failTaskOnFailedTests: true
+
+# 6. Compilar APK Debug (Solo si los tests pasaron exitosamente)
+- script: |
+    if [ -f "gradlew" ]; then
+      ./gradlew assembleDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx3072m"
+    elif [ -f "src/gradlew" ]; then
+      cd src && ./gradlew assembleDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx3072m"
+    fi
+  displayName: 'Compilar APK Debug'
+
+# 7. Copiar APK generado a la carpeta de salida
+- task: CopyFiles@2
+  displayName: 'Copiar APK a directorio de salida'
+  inputs:
+    SourceFolder: '$(Build.SourcesDirectory)'
+    Contents: '**/build/outputs/apk/debug/*.apk'
+    TargetFolder: '$(Build.ArtifactStagingDirectory)/apk'
+    flattenFolders: true
+
+# 8. Publicar Artefacto Descargable
+- task: PublishBuildArtifacts@1
+  displayName: 'Publicar Artefacto Descargable (APK)'
+  inputs:
+    PathtoPublish: '$(Build.ArtifactStagingDirectory)/apk'
+    ArtifactName: 'GymSync-Build'
+    publishLocation: 'Container'

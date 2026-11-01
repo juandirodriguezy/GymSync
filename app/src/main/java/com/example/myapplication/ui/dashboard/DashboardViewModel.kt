@@ -9,6 +9,7 @@ import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.data.model.GymClass
 import com.example.myapplication.data.model.Membership
+import com.example.myapplication.data.model.Reservation
 import com.example.myapplication.data.model.UserProfile
 import com.example.myapplication.data.repository.ClassRepository
 import com.example.myapplication.data.repository.ReservationRepository
@@ -138,6 +139,32 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     // ── Última clase reservada (para ofrecer Calendar) ──
     private val _lastReservedClass = MutableLiveData<GymClass?>()
     val lastReservedClass: LiveData<GymClass?> = _lastReservedClass
+
+    // ── Historial de reservas (asistidas y canceladas) ──
+    private val _historyReservations = MutableLiveData<List<Reservation>>(emptyList())
+    val historyReservations: LiveData<List<Reservation>> = _historyReservations
+
+    private val _selectedHistoryFilter = MutableLiveData("ALL")
+    val selectedHistoryFilter: LiveData<String> = _selectedHistoryFilter
+
+    /** Lista de historial filtrada según "ALL", "ATTENDED" o "CANCELLED" */
+    val filteredHistoryReservations: LiveData<List<Reservation>> = MediatorLiveData<List<Reservation>>().apply {
+        fun update() {
+            val list = _historyReservations.value.orEmpty()
+            val filter = _selectedHistoryFilter.value ?: "ALL"
+            value = when (filter) {
+                "ATTENDED" -> list.filter { it.status == Reservation.STATUS_ATTENDED }
+                "CANCELLED" -> list.filter { it.status == Reservation.STATUS_CANCELLED }
+                else -> list
+            }
+        }
+        addSource(_historyReservations) { update() }
+        addSource(_selectedHistoryFilter) { update() }
+    }
+
+    fun setHistoryFilter(filter: String) {
+        _selectedHistoryFilter.value = filter
+    }
 
     // ── Estados de carga inicial (Skeletons / Shimmer) ──
     // Permanecen en true hasta la primera emisión de Firestore, evitando mostrar
@@ -269,10 +296,11 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
         observeJob?.cancel()
         observeJob = viewModelScope.launch {
-            reservationRepository.observeActiveReservations(userId)
+            reservationRepository.observeUserReservations(userId)
                 .catch { _isLoadingReservations.value = false /* Si Firestore falla, mantener datos locales */ }
-                .collectLatest { reservations ->
-                    val currentIds = reservations.map { it.classId }.toSet()
+                .collectLatest { allReservations ->
+                    val activeReservations = allReservations.filter { it.status == Reservation.STATUS_ACTIVE }
+                    val currentIds = activeReservations.map { it.classId }.toSet()
                     val newIds: Set<Int>
                     val removedIds: Set<Int>
 
@@ -286,7 +314,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                         newIds = currentIds - knownReservationIds
                         removedIds = knownReservationIds - currentIds
                         // Detectar reservas añadidas recientemente (creadas por el servidor / Webhook)
-                        for (reservation in reservations) {
+                        for (reservation in activeReservations) {
                             if (reservation.classId !in knownReservationIds) {
                                 knownReservationIds.add(reservation.classId)
                                 val formattedTime = if (reservation.startTime.isNotEmpty()) {
@@ -313,7 +341,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                     try {
                         ClassReminderScheduler.syncReminders(
                             context = getApplication(),
-                            reservations = reservations,
+                            reservations = activeReservations,
                             newClassIds = newIds,
                             removedClassIds = removedIds
                         )
@@ -322,6 +350,16 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                     }
 
                     applyReservations(currentIds)
+
+                    // Actualizar lista de historial (asistidas y canceladas), ordenadas cronológicamente (más recientes primero)
+                    val historyList = allReservations
+                        .filter { it.status != Reservation.STATUS_ACTIVE }
+                        .sortedWith(
+                            compareByDescending<Reservation> { it.startTime }
+                                .thenByDescending { it.attendedAt ?: it.reservedAt }
+                        )
+                    _historyReservations.value = historyList
+
                     _isLoadingReservations.value = false
                 }
         }

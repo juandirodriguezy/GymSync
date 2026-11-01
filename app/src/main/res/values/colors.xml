@@ -11,6 +11,7 @@
     <color name="gym_green_light">#FFE8F5E9</color>
     <color name="gym_orange">#FFD4A017</color>
     <color name="gym_red">#FFC62828</color>
+    <color name="gym_red_light">#FFFFEBEE</color>
 
     <!-- Neutrals -->
     <color name="gym_text_primary">#FF1A1A1A</color>

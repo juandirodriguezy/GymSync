@@ -14,20 +14,28 @@ data class Reservation(
     val instructor: String = "",
     val startTime: String = "",
     val reservedAt: Timestamp = Timestamp.now(),
-    val status: String = STATUS_ACTIVE
+    val status: String = STATUS_ACTIVE,
+    val attendedAt: Timestamp? = null,
+    val cancelledBy: String = ""
 ) {
+    val isAttended: Boolean get() = status == STATUS_ATTENDED
+    val isCancelled: Boolean get() = status == STATUS_CANCELLED
+    val isCancelledByAdmin: Boolean get() = cancelledBy == CANCELLED_BY_ADMIN
+
     /**
      * Convierte la reserva a un Map para guardar en Firestore.
      */
-    fun toMap(): Map<String, Any> = mapOf(
-        "userId" to userId,
-        "classId" to classId,
-        "className" to className,
-        "instructor" to instructor,
-        "startTime" to startTime,
-        "reservedAt" to reservedAt,
-        "status" to status
-    )
+    fun toMap(): Map<String, Any?> = buildMap {
+        put("userId", userId)
+        put("classId", classId)
+        put("className", className)
+        put("instructor", instructor)
+        put("startTime", startTime)
+        put("reservedAt", reservedAt)
+        put("status", status)
+        if (attendedAt != null) put("attendedAt", attendedAt)
+        if (cancelledBy.isNotEmpty()) put("cancelledBy", cancelledBy)
+    }
 
     companion object {
         const val STATUS_ACTIVE = "active"

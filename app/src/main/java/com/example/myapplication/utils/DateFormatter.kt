@@ -93,4 +93,33 @@ object DateFormatter {
             null
         }
     }
+
+    /**
+     * Devuelve la fecha formateada para el historial de reservas.
+     * Ejemplo: "Lun, 14 de oct • 7:00 AM".
+     */
+    fun formatToDateSchedule(isoString: String): String {
+        return try {
+            val dateTime = parseDate(isoString)
+            val formatter = DateTimeFormatter.ofPattern("EEE, d 'de' MMM • h:mm a", locale)
+            dateTime.format(formatter).replaceFirstChar { it.uppercase() }
+        } catch (e: Exception) {
+            formatToDayTime(isoString)
+        }
+    }
+
+    /**
+     * Devuelve un Timestamp de Firestore formateado como fecha y hora local.
+     * Ejemplo: "14 de oct, 7:05 AM".
+     */
+    fun formatTimestamp(timestamp: com.google.firebase.Timestamp?): String {
+        if (timestamp == null) return ""
+        return try {
+            val zdt = timestamp.toDate().toInstant().atZone(zoneId)
+            val formatter = DateTimeFormatter.ofPattern("d 'de' MMM, h:mm a", locale)
+            zdt.format(formatter)
+        } catch (e: Exception) {
+            ""
+        }
+    }
 }

@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import com.example.myapplication.R
+import com.example.myapplication.data.model.BmiCategory
 import com.example.myapplication.databinding.FragmentProfileBinding
 import com.example.myapplication.ui.auth.LoginActivity
 import com.example.myapplication.ui.dashboard.DashboardViewModel
@@ -96,16 +97,15 @@ class ProfileFragment : Fragment() {
                 }
 
                 // Cálculo y visualización de IMC
-                if (profile.weight > 0.0 && profile.height > 0.0) {
-                    val heightInMeters = profile.height / 100.0
-                    val bmi = profile.weight / (heightInMeters * heightInMeters)
+                val bmi = profile.calculateBmi()
+                if (bmi != null) {
                     binding.tvBmi.text = String.format(Locale.getDefault(), "%.1f", bmi)
-
-                    val category = when {
-                        bmi < 18.5 -> getString(R.string.bmi_underweight)
-                        bmi < 25.0 -> getString(R.string.bmi_normal)
-                        bmi < 30.0 -> getString(R.string.bmi_overweight)
-                        else -> getString(R.string.bmi_obesity)
+                    val category = when (profile.getBmiCategory()) {
+                        BmiCategory.UNDERWEIGHT -> getString(R.string.bmi_underweight)
+                        BmiCategory.NORMAL -> getString(R.string.bmi_normal)
+                        BmiCategory.OVERWEIGHT -> getString(R.string.bmi_overweight)
+                        BmiCategory.OBESITY -> getString(R.string.bmi_obesity)
+                        BmiCategory.UNKNOWN -> getString(R.string.label_bmi)
                     }
                     binding.tvBmiCategory.text = getString(R.string.bmi_format, category)
                 } else {

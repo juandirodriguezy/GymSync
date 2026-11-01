@@ -37,6 +37,25 @@
     <string name="empty_reservations_title">No tienes reservas aún</string>
     <string name="empty_reservations_subtitle">Reserva una clase desde la pantalla de Inicio</string>
 
+    <!-- Tabs en Reservas -->
+    <string name="tab_active_reservations">Activas</string>
+    <string name="tab_history_reservations">Historial</string>
+
+    <!-- Filtros de Historial -->
+    <string name="filter_all">Todas</string>
+    <string name="filter_attended">Asistidas</string>
+    <string name="filter_cancelled">Canceladas</string>
+
+    <!-- Badges y Estados de Historial -->
+    <string name="badge_attended_history">Asistió ✓</string>
+    <string name="badge_cancelled_by_admin">Cancelada (Gimnasio)</string>
+    <string name="empty_history_title">Sin historial de clases</string>
+    <string name="empty_history_subtitle">Tus clases asistidas y canceladas aparecerán aquí</string>
+    <string name="empty_history_filter_subtitle">No hay clases registradas en este filtro</string>
+    <string name="attended_at_format">Asistencia confirmada: %1$s</string>
+    <string name="cancelled_by_user_text">Cancelada por ti</string>
+    <string name="cancelled_by_admin_text">Clase cancelada por la administración</string>
+
     <!-- Schedule Screen -->
     <string name="day_mon">Lun</string>
     <string name="day_tue">Mar</string>

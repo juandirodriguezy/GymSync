@@ -120,6 +120,45 @@ class ReservationRepository {
     }
 
     /**
+     * Escucha en tiempo real todas las reservas del usuario (activas, asistidas y canceladas).
+     * Permite gestionar tanto las reservas activas como el historial en un único flujo reactivo.
+     */
+    fun observeUserReservations(userId: String): Flow<List<Reservation>> = callbackFlow {
+        val listenerRegistration = collection
+            .whereEqualTo("userId", userId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+
+                val reservations = snapshot?.documents?.mapNotNull { doc ->
+                    try {
+                        Reservation(
+                            id = doc.id,
+                            userId = doc.getString("userId") ?: "",
+                            // classId se valida como Number o String para tolerar diferencias de serialización en n8n/Make
+                            classId = doc.getLong("classId")?.toInt() ?: doc.getString("classId")?.toIntOrNull() ?: 0,
+                            className = doc.getString("className") ?: "",
+                            instructor = doc.getString("instructor") ?: "",
+                            startTime = doc.getString("startTime") ?: "",
+                            reservedAt = doc.getTimestamp("reservedAt") ?: Timestamp.now(),
+                            status = doc.getString("status") ?: Reservation.STATUS_ACTIVE,
+                            attendedAt = doc.getTimestamp("attendedAt"),
+                            cancelledBy = doc.getString("cancelledBy") ?: ""
+                        )
+                    } catch (_: Exception) {
+                        null
+                    }
+                } ?: emptyList()
+
+                trySend(reservations)
+            }
+
+        awaitClose { listenerRegistration.remove() }
+    }
+
+    /**
      * Escucha en tiempo real las reservas activas del usuario.
      * Se dispara automáticamente cuando Make.com inserta un nuevo documento.
      *
@@ -147,7 +186,9 @@ class ReservationRepository {
                             instructor = doc.getString("instructor") ?: "",
                             startTime = doc.getString("startTime") ?: "",
                             reservedAt = doc.getTimestamp("reservedAt") ?: Timestamp.now(),
-                            status = doc.getString("status") ?: Reservation.STATUS_ACTIVE
+                            status = doc.getString("status") ?: Reservation.STATUS_ACTIVE,
+                            attendedAt = doc.getTimestamp("attendedAt"),
+                            cancelledBy = doc.getString("cancelledBy") ?: ""
                         )
                     } catch (_: Exception) {
                         null
@@ -181,7 +222,9 @@ class ReservationRepository {
                                 instructor = doc.getString("instructor") ?: "",
                                 startTime = doc.getString("startTime") ?: "",
                                 reservedAt = doc.getTimestamp("reservedAt") ?: Timestamp.now(),
-                                status = doc.getString("status") ?: Reservation.STATUS_ACTIVE
+                                status = doc.getString("status") ?: Reservation.STATUS_ACTIVE,
+                                attendedAt = doc.getTimestamp("attendedAt"),
+                                cancelledBy = doc.getString("cancelledBy") ?: ""
                             )
                         } catch (_: Exception) {
                             null
