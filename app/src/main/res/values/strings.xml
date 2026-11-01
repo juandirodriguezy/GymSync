@@ -87,6 +87,15 @@
     <string name="assistant_suggestions_title">Sugerencias</string>
     <string name="btn_close_assistant">Cerrar</string>
 
+    <!-- Transparencia ética de IA (Criterio 8) -->
+    <string name="ai_disclosure_badge">GymBot • Agente de IA</string>
+    <string name="ai_disclosure_disclaimer">Estás hablando con un asistente de Inteligencia Artificial, no con una persona. Sus respuestas pueden contener errores; verifica tus reservas en la app.</string>
+    <string name="ai_disclosure_content_description">Indicador de asistente de inteligencia artificial</string>
+    <string name="ai_credentials_missing">El asistente de IA no está configurado. Define RETELL_API_KEY y RETELL_AGENT_ID en local.properties.</string>
+    <string name="ai_error_unauthorized">No se pudo autenticar el asistente de IA. Verifica las credenciales configuradas.</string>
+    <string name="ai_error_quota">El asistente de IA alcanzó su límite de uso. Intenta más tarde o reserva desde el Horario.</string>
+    <string name="ai_error_generic">No se pudo conectar con el asistente de IA. Verifica tu conexión a internet.</string>
+
     <!-- Suggestion Chips -->
     <string name="suggestion_reserve_yoga">Reservar clase de Yoga</string>
     <string name="suggestion_cancel_crossfit">Cancelar clase de CrossFit</string>

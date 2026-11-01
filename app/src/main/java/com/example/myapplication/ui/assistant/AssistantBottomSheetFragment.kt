@@ -19,6 +19,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import com.example.myapplication.BuildConfig
 import com.example.myapplication.R
 import com.example.myapplication.databinding.FragmentAssistantBottomSheetBinding
 import com.example.myapplication.ui.dashboard.DashboardViewModel
@@ -41,9 +42,15 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
 
     private val viewModel: DashboardViewModel by activityViewModels()
 
-    // CLAVES DE RETELL AI ⚠
-    private val RETELL_API_KEY = "key_961defefee94b7bbe58cb2d310d3"
-    private val AGENT_ID = "agent_142a48e2b69d827a6d72d812ff"
+    // Credenciales de Retell AI inyectadas en tiempo de compilación desde local.properties
+    // (OWASP MASVS-CRYPTO / CWE-798: nunca se escriben en el código fuente ni se suben a Git).
+    private val retellApiKey: String = BuildConfig.RETELL_API_KEY
+    private val retellAgentId: String = BuildConfig.RETELL_AGENT_ID
+
+    /** Indica si las credenciales fueron configuradas (no son los placeholders por defecto). */
+    private val hasValidCredentials: Boolean
+        get() = retellApiKey.isNotBlank() && retellAgentId.isNotBlank() &&
+                retellApiKey != PLACEHOLDER_API_KEY && retellAgentId != PLACEHOLDER_AGENT_ID
 
     private val httpClient = OkHttpClient()
     private var isCallActive = false
@@ -174,13 +181,20 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
     }
 
     private fun startRetellCall() {
+        // Validación preventiva: evita llamadas a la API con credenciales no configuradas
+        if (!hasValidCredentials) {
+            Toast.makeText(requireContext(), getString(R.string.ai_credentials_missing), Toast.LENGTH_LONG).show()
+            resetStatusText()
+            return
+        }
+
         binding.tvAssistantStatus.text = "Conectando..."
         binding.progressThinking.visibility = View.VISIBLE
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val json = JSONObject().apply {
-                    put("agent_id", AGENT_ID)
+                    put("agent_id", retellAgentId)
                     
                     val userEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email ?: ""
                     val userName = viewModel.userName ?: ""
@@ -196,7 +210,7 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
                 val request = Request.Builder()
                     .url("https://api.retellai.com/v2/create-web-call")
                     .post(requestBody)
-                    .addHeader("Authorization", "Bearer $RETELL_API_KEY")
+                    .addHeader("Authorization", "Bearer $retellApiKey")
                     .addHeader("Content-Type", "application/json")
                     .build()
 
@@ -207,21 +221,30 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
                     val accessToken = JSONObject(responseBody).getString("access_token")
                     
                     withContext(Dispatchers.Main) {
+                        if (_binding == null) return@withContext
                         isCallActive = true
                         binding.webViewRetell.evaluateJavascript("startCall('$accessToken')", null)
                         binding.tvAssistantStatus.text = "Conectado. Habla ahora."
                         binding.progressThinking.visibility = View.GONE
                     }
                 } else {
+                    val statusCode = response.code
                     withContext(Dispatchers.Main) {
-                        val errorTxt = responseBody ?: "Error desconocido"
-                        Toast.makeText(requireContext(), "Error conectando: $errorTxt", Toast.LENGTH_LONG).show()
+                        if (_binding == null) return@withContext
+                        // Mensajes controlados: no se exponen cuerpos de error crudos de la API al usuario
+                        val messageRes = when (statusCode) {
+                            401, 403 -> R.string.ai_error_unauthorized
+                            402, 429 -> R.string.ai_error_quota
+                            else -> R.string.ai_error_generic
+                        }
+                        Toast.makeText(requireContext(), getString(messageRes), Toast.LENGTH_LONG).show()
                         resetStatusText()
                     }
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(requireContext(), "Excepción: ${e.message}", Toast.LENGTH_SHORT).show()
+                    if (_binding == null) return@withContext
+                    Toast.makeText(requireContext(), getString(R.string.ai_error_generic), Toast.LENGTH_SHORT).show()
                     resetStatusText()
                 }
             }
@@ -247,5 +270,11 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
         super.onDestroyView()
         stopRetellCall()
         _binding = null
+    }
+
+    private companion object {
+        /** Valores por defecto definidos en app/build.gradle.kts cuando no hay credenciales. */
+        const val PLACEHOLDER_API_KEY = "key_placeholder"
+        const val PLACEHOLDER_AGENT_ID = "agent_placeholder"
     }
 }

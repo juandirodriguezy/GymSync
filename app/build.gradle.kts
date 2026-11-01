@@ -1,7 +1,30 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.google.gms.google.services)
 }
+
+// ─────────────────────────────────────────────────────────────────────
+// Secretos del Agente de IA (OWASP MASVS-CRYPTO / CWE-798)
+// Las credenciales de Retell AI se leen de local.properties (excluido de Git)
+// o de variables de entorno del CI. Nunca se escriben en el código fuente.
+// ─────────────────────────────────────────────────────────────────────
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        FileInputStream(file).use { load(it) }
+    }
+}
+
+fun secret(name: String, fallback: String): String =
+    localProperties.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv(name)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: fallback
+
+val retellApiKey = secret("RETELL_API_KEY", "key_placeholder")
+val retellAgentId = secret("RETELL_AGENT_ID", "agent_placeholder")
 
 android {
     namespace = "com.example.myapplication"
@@ -17,6 +40,10 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Credenciales inyectadas en tiempo de compilación (ver bloque superior)
+        buildConfigField("String", "RETELL_API_KEY", "\"$retellApiKey\"")
+        buildConfigField("String", "RETELL_AGENT_ID", "\"$retellAgentId\"")
     }
 
     buildTypes {
@@ -29,6 +56,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 
     compileOptions {

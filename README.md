@@ -53,6 +53,22 @@ El proyecto implementa una arquitectura **MVVM (Model-View-ViewModel)** robusta:
 
 ---
 
+## 🔐 Configuración de Credenciales del Agente de IA
+
+Las credenciales de Retell AI **no se almacenan en el código fuente** (OWASP MASVS-CRYPTO / CWE-798). Se inyectan en tiempo de compilación mediante `BuildConfig` desde `local.properties`, archivo excluido de Git:
+
+```properties
+# local.properties (raíz del proyecto, NO versionar)
+RETELL_API_KEY=key_tu_api_key
+RETELL_AGENT_ID=agent_tu_agent_id
+```
+
+*   Si las claves no están definidas, la app compila igualmente con valores placeholder y el asistente informa al usuario que no está configurado.
+*   En CI/CD pueden proveerse como variables secretas de Azure DevOps (`RETELL_API_KEY`, `RETELL_AGENT_ID`).
+*   El asistente muestra el distintivo **"GymBot • Agente de IA"** y un aviso explícito de que el usuario interactúa con un sistema de Inteligencia Artificial.
+
+---
+
 ## 🧪 Ejecución de Pruebas Unitarias
 
 Para ejecutar localmente la suite de pruebas unitarias y verificar el reporte:
