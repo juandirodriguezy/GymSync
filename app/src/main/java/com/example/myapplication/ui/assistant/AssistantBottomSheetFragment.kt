@@ -87,8 +87,11 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
             javaScriptEnabled = true
             mediaPlaybackRequiresUserGesture = false
             domStorageEnabled = true
-            allowFileAccessFromFileURLs = true
-            allowUniversalAccessFromFileURLs = true
+            // Hardening de seguridad (OWASP MASVS-PLATFORM / CWE-95):
+            // Se bloquea el acceso al sistema de archivos y content providers desde el WebView.
+            // Los recursos locales se sirven de forma segura y aislada mediante WebViewAssetLoader.
+            allowFileAccess = false
+            allowContentAccess = false
         }
 
         binding.webViewRetell.webChromeClient = object : WebChromeClient() {

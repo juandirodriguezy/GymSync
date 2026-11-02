@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Configuración de Seguridad de Red (Android Network Security Configuration)
+    Cumplimiento estricto con OWASP MASVS-NETWORK (v2.0) y NIST SP 800-52.
+
+    1. Bloqueo global de tráfico HTTP no cifrado (Cleartext Traffic = false).
+    2. Forzado de TLS (HTTPS) para todas las conexiones entrantes y salientes.
+    3. Anclaje exclusivo a Autoridades de Certificación (CA) del Sistema,
+       impidiendo ataques de intermediario (Man-In-The-Middle / MITM)
+       mediante certificados de usuario inyectados por proxies como OWASP ZAP.
+-->
+<network-security-config>
+    <!-- Configuración base: rechaza todo tráfico no seguro y restringe CAs al sistema -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- Dominios oficiales y APIs seguras del ecosistema GymSync -->
+    <domain-config cleartextTrafficPermitted="false">
+        <!-- Firebase Firestore & Authentication -->
+        <domain includeSubdomains="true">firebaseio.com</domain>
+        <domain includeSubdomains="true">googleapis.com</domain>
+        <domain includeSubdomains="true">google.com</domain>
+
+        <!-- Retell AI Voice Agent API & WebRTC WebSockets -->
+        <domain includeSubdomains="true">retellai.com</domain>
+
+        <!-- Orquestador Local n8n expuesto vía Ngrok -->
+        <domain includeSubdomains="true">ngrok-free.dev</domain>
+        <domain includeSubdomains="true">ngrok.app</domain>
+        <domain includeSubdomains="true">ngrok.io</domain>
+
+        <!-- Automatización en la Nube Make.com -->
+        <domain includeSubdomains="true">make.com</domain>
+
+        <!-- Anclaje estricto a certificados de sistema -->
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>
