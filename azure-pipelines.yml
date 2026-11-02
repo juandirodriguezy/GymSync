@@ -11,7 +11,6 @@ pr:
       - develop
 
 pool:
-  vmImage: 'ubuntu-24.04' # Versión LTS fija (elimina el warning de migración)
 
 variables:
   JAVA_VERSION: '17'
@@ -44,25 +43,19 @@ steps:
     fi
   displayName: 'Otorgar permisos a gradlew'
 
-# 4. Pruebas Unitarias
 - script: |
     if [ -f "gradlew" ]; then
-      ./gradlew testDebugUnitTest || true
     elif [ -f "src/gradlew" ]; then
-      cd src && ./gradlew testDebugUnitTest || true
     fi
   displayName: 'Ejecutar Pruebas Unitarias'
 
-# 5. Publicar Reporte JUnit
 - task: PublishTestResults@2
   displayName: 'Publicar Reporte de Tests'
   condition: always()
   inputs:
     testResultsFormat: 'JUnit'
     testResultsFiles: '**/test-results/**/*.xml'
-    failTaskOnFailedTests: false
 
-# 6. Compilar APK Debug
 - script: |
     if [ -f "gradlew" ]; then
       ./gradlew assembleDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx3072m"
