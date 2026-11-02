@@ -11,6 +11,7 @@ pr:
       - develop
 
 pool:
+  vmImage: 'ubuntu-24.04' # Versión LTS fija (elimina advertencias de migración)
 
 variables:
   JAVA_VERSION: '17'
@@ -43,19 +44,25 @@ steps:
     fi
   displayName: 'Otorgar permisos a gradlew'
 
+# 4. Pruebas Unitarias Estrictas (Criterio 5 Rúbrica)
 - script: |
     if [ -f "gradlew" ]; then
+      ./gradlew testDebugUnitTest --no-daemon
     elif [ -f "src/gradlew" ]; then
+      cd src && ./gradlew testDebugUnitTest --no-daemon
     fi
   displayName: 'Ejecutar Pruebas Unitarias'
 
+# 5. Publicar Reporte JUnit Oficial
 - task: PublishTestResults@2
   displayName: 'Publicar Reporte de Tests'
   condition: always()
   inputs:
     testResultsFormat: 'JUnit'
     testResultsFiles: '**/test-results/**/*.xml'
+    failTaskOnFailedTests: true
 
+# 6. Compilar APK Debug (Solo si los tests pasaron exitosamente)
 - script: |
     if [ -f "gradlew" ]; then
       ./gradlew assembleDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx3072m"
