@@ -19,6 +19,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import android.util.Log
 import com.example.myapplication.BuildConfig
 import com.example.myapplication.R
 import com.example.myapplication.databinding.FragmentAssistantBottomSheetBinding
@@ -211,7 +212,7 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
                 val requestBody = json.toString().toRequestBody("application/json".toMediaType())
                 
                 val request = Request.Builder()
-                    .url("https://api.retellai.com/v2/create-web-call")
+                    .url("https://api.retellai.com/v3/create-web-call")
                     .post(requestBody)
                     .addHeader("Authorization", "Bearer $retellApiKey")
                     .addHeader("Content-Type", "application/json")
@@ -219,19 +220,19 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
 
                 val response = httpClient.newCall(request).execute()
                 val responseBody = response.body?.string()
+                val statusCode = response.code
 
                 if (response.isSuccessful && responseBody != null) {
-                    val accessToken = JSONObject(responseBody).getString("access_token")
-                    
                     withContext(Dispatchers.Main) {
                         if (_binding == null) return@withContext
                         isCallActive = true
-                        binding.webViewRetell.evaluateJavascript("startCall('$accessToken')", null)
+                        // Se inyecta la configuración completa del Gateway (call_id, transport, ice_servers y access_token)
+                        binding.webViewRetell.evaluateJavascript("startCall($responseBody)", null)
                         binding.tvAssistantStatus.text = "Conectado. Habla ahora."
                         binding.progressThinking.visibility = View.GONE
                     }
                 } else {
-                    val statusCode = response.code
+                    Log.e("RetellAssistant", "Error creando llamada: HTTP $statusCode - $responseBody")
                     withContext(Dispatchers.Main) {
                         if (_binding == null) return@withContext
                         // Mensajes controlados: no se exponen cuerpos de error crudos de la API al usuario
@@ -245,6 +246,7 @@ class AssistantBottomSheetFragment : BottomSheetDialogFragment() {
                     }
                 }
             } catch (e: Exception) {
+                Log.e("RetellAssistant", "Excepción al conectar con Retell AI", e)
                 withContext(Dispatchers.Main) {
                     if (_binding == null) return@withContext
                     Toast.makeText(requireContext(), getString(R.string.ai_error_generic), Toast.LENGTH_SHORT).show()

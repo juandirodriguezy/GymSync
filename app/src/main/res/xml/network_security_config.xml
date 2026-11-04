@@ -26,6 +26,9 @@
 
         <!-- Retell AI Voice Agent API & WebRTC WebSockets -->
         <domain includeSubdomains="true">retellai.com</domain>
+        <domain includeSubdomains="true">livekit.cloud</domain>
+        <domain includeSubdomains="true">cloudflare.com</domain>
+        <domain includeSubdomains="true">esm.sh</domain>
 
         <!-- Orquestador Local n8n expuesto vía Ngrok -->
         <domain includeSubdomains="true">ngrok-free.dev</domain>
